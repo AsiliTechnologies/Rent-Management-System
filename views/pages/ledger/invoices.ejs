@@ -1,0 +1,196 @@
+<% var receiptMonthLabel = month ? monthLabel(month) : 'All months'; %>
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Daily work</p>
+    <h1 class="page-title">Invoices &amp; receipts</h1>
+    <p class="page-sub">Who still has to pay, and every receipt.</p>
+  </div>
+  <div class="page-actions">
+    <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+  </div>
+</div>
+
+<div class="inv-filterbar">
+  <div class="field" style="min-width: 220px; flex: 1;">
+    <label for="inv-search">Search</label>
+    <input id="inv-search" type="search" placeholder="Tenant, room, property, receipt…">
+  </div>
+  <form method="get" action="/ledger/invoices" style="display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap;">
+    <div class="field" style="min-width: 160px;">
+      <label for="month">Receipt month</label>
+      <input id="month" name="month" type="month" value="<%= month %>">
+    </div>
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Show</button>
+  </form>
+</div>
+
+<div class="inv-summary">
+  <button type="button" class="inv-summary-card is-active" data-tab-target="invoices">
+    <span>Invoices to send</span>
+    <strong class="<%= toPay.length > 0 ? 'danger-text' : 'success-text' %>" data-count><%= toPay.length %></strong>
+    <small>To pay: <%= money(toPayTotal) %></small>
+  </button>
+  <button type="button" class="inv-summary-card" data-tab-target="receipts">
+    <span>Receipts · <%= receiptMonthLabel %></span>
+    <strong data-count><%= receipts.length %></strong>
+    <small>Received: <%= money(receiptsTotal) %></small>
+  </button>
+</div>
+
+<div class="inv-tabs" role="tablist">
+  <button type="button" class="inv-tab is-active" data-tab-target="invoices">Invoices to send <span class="count"><%= toPay.length %></span></button>
+  <button type="button" class="inv-tab" data-tab-target="receipts">Receipts <span class="count"><%= receipts.length %></span></button>
+</div>
+
+<section class="card" data-tab-panel="invoices">
+  <div class="card-head">
+    <div>
+      <h2>Invoices · still to pay</h2>
+      <p>Who owes rent now.</p>
+    </div>
+    <span class="badge badge-<%= toPay.length > 0 ? 'danger' : 'success' %>"><%= toPay.length %> to pay</span>
+  </div>
+  <% if (toPay.length === 0) { %>
+    <div class="empty empty-sm">
+      <span class="empty-icon"><%- icon('check') %></span>
+      <h3 class="empty-title">No invoice to send</h3>
+      <p class="empty-text">Every active tenant is paid up for this month. Open the rent ledger to see all rooms.</p>
+      <a class="btn btn-secondary" href="/ledger">Open the rent ledger</a>
+    </div>
+  <% } else { %>
+    <ul class="tenant-quick-list" aria-label="Tenants with an invoice to send">
+      <% toPay.forEach(function (lease) { var invSearch = [lease.tenant_name, lease.tenant_phone, lease.unit_label, lease.property_name, lease.paid_up_to, money(lease.ledger_balance)].join(' ').toLowerCase(); %>
+        <li data-search="<%= invSearch %>">
+          <a class="tenant-quick-row" href="/ledger/leases/<%= lease.id %>/invoice" aria-label="View invoice for <%= lease.tenant_name %>">
+            <span class="tenant-quick-dot behind" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= lease.tenant_name %></span>
+              <span class="tenant-quick-sub">Room <%= lease.unit_label %> · <%= money(lease.ledger_balance) %> to pay</span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <div class="table-wrap quick-source">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Tenant</th>
+            <th scope="col">Room / property</th>
+            <th scope="col" class="num">Monthly rent</th>
+            <th scope="col">Paid up to</th>
+            <th scope="col" class="num">To pay</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% toPay.forEach(function (lease) { %>
+            <tr data-search="<%= [lease.tenant_name, lease.tenant_phone, lease.unit_label, lease.property_name, lease.paid_up_to, money(lease.ledger_balance)].join(' ').toLowerCase() %>" data-row-href="/ledger/leases/<%= lease.id %>/invoice">
+              <td data-label="Tenant">
+                <span class="cell-main"><%= lease.tenant_name %></span>
+                <span class="cell-sub"><%= lease.tenant_phone || 'No phone number' %></span>
+              </td>
+              <td data-label="Room / property">
+                <span class="cell-main">Room <%= lease.unit_label %></span>
+                <span class="cell-sub"><%= lease.property_name %></span>
+              </td>
+              <td data-label="Monthly rent" class="num"><%= money(lease.rent_amount) %></td>
+              <td data-label="Paid up to">
+                <span class="badge badge-<%= lease.paid_up_to >= todayMonth ? 'success' : 'danger' %>"><%= monthLabel(lease.paid_up_to) %></span>
+                <% if (lease.months_behind > 0) { %><span class="cell-sub"><%= lease.months_behind %> month<%= lease.months_behind === 1 ? '' : 's' %> behind</span><% } %>
+              </td>
+              <td data-label="To pay" class="num"><strong class="danger-text"><%= money(lease.ledger_balance) %></strong></td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-primary btn-sm" href="/ledger/leases/<%= lease.id %>/invoice">View invoice</a>
+                  <% if (can('billing.manage')) { %><a class="btn btn-secondary btn-sm" href="/ledger/payments/new?lease_id=<%= lease.id %>">Record payment</a><% } %>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot quick-source">
+      <span><%= toPay.length %> invoice<%= toPay.length === 1 ? '' : 's' %></span>
+      <span>Total to pay = sum of listed bills: <strong><%= money(toPayTotal) %></strong></span>
+    </div>
+    <p class="dash-note" data-empty-search hidden>No matching invoices.</p>
+  <% } %>
+</section>
+
+<section class="card" data-tab-panel="receipts" hidden>
+  <div class="card-head">
+    <div>
+      <h2>Receipts · <%= receiptMonthLabel %></h2>
+      <p>Money received this month.</p>
+    </div>
+    <span class="badge badge-<%= receipts.length > 0 ? 'success' : 'neutral' %>"><%= receipts.length %> receipt<%= receipts.length === 1 ? '' : 's' %></span>
+  </div>
+  <% if (receipts.length === 0) { %>
+    <div class="empty empty-sm">
+      <span class="empty-icon"><%- icon('receipt') %></span>
+      <h3 class="empty-title"><%= month ? 'No receipts in ' + monthLabel(month) : 'No receipts yet' %></h3>
+      <p class="empty-text">Recorded rent payments for this month will show here. Try another month above<%= can('billing.manage') ? ', or record a payment' : '' %>.</p>
+      <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+    </div>
+  <% } else { %>
+    <ul class="tenant-quick-list" aria-label="Tenants with a receipt">
+      <% receipts.forEach(function (payment) { var rcptSearch = [fmtDate(payment.paid_on), payment.receipt_no, payment.tenant_name, payment.unit_label, payment.property_name, METHOD_LABELS[payment.method] || payment.method, money(payment.amount)].join(' ').toLowerCase(); %>
+        <li data-search="<%= rcptSearch %>">
+          <a class="tenant-quick-row" href="/ledger/payments/<%= payment.id %>/receipt" aria-label="View receipt for <%= payment.tenant_name %>">
+            <span class="tenant-quick-dot cleared" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= payment.tenant_name %></span>
+              <span class="tenant-quick-sub">Room <%= payment.unit_label %> · <%= money(payment.amount) %></span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <div class="table-wrap quick-source">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Receipt</th>
+            <th scope="col">Tenant</th>
+            <th scope="col">Room / property</th>
+            <th scope="col">Method</th>
+            <th scope="col" class="num">Amount</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% receipts.forEach(function (payment) { %>
+            <tr data-search="<%= [fmtDate(payment.paid_on), payment.receipt_no, payment.tenant_name, payment.unit_label, payment.property_name, METHOD_LABELS[payment.method] || payment.method, money(payment.amount)].join(' ').toLowerCase() %>" data-row-href="/ledger/payments/<%= payment.id %>/receipt">
+              <td data-label="Date"><span class="nowrap"><%= fmtDate(payment.paid_on) %></span></td>
+              <td data-label="Receipt"><a class="table-link cell-main" href="/ledger/payments/<%= payment.id %>/receipt"><%= payment.receipt_no || ('#' + payment.id) %></a></td>
+              <td data-label="Tenant"><%= payment.tenant_name %></td>
+              <td data-label="Room / property">
+                <span class="cell-main">Room <%= payment.unit_label %></span>
+                <span class="cell-sub"><%= payment.property_name %></span>
+              </td>
+              <td data-label="Method"><%= METHOD_LABELS[payment.method] || payment.method %></td>
+              <td data-label="Amount" class="num"><strong class="success-text"><%= money(payment.amount) %></strong></td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-primary btn-sm" href="/ledger/payments/<%= payment.id %>/receipt">View receipt</a>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot quick-source">
+      <span><%= receipts.length %> receipt<%= receipts.length === 1 ? '' : 's' %></span>
+      <span>Total received = sum of listed payments: <strong><%= money(receiptsTotal) %></strong></span>
+    </div>
+    <p class="dash-note" data-empty-search hidden>No matching receipts.</p>
+  <% } %>
+</section>
+
+

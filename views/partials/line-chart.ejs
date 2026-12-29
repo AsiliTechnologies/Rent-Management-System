@@ -1,0 +1,54 @@
+<% if (!chart.hasData) { %>
+  <div class="chart-empty">
+    <%- icon('chart') %>
+    <div><strong>No payments for these dates</strong><br><%= locals.chartEmptyText || 'Payments for these dates will appear here.' %></div>
+  </div>
+<% } else { %>
+  <div class="chart-wrap">
+    <svg class="chart-svg line-chart" viewBox="0 0 <%= chart.width %> <%= chart.height %>" role="img" aria-label="<%= locals.chartAriaLabel || 'Rent collected and expenses' %>">
+      <defs>
+        <linearGradient id="lc-collected" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="<%= chart.collectedColor %>" stop-opacity="0.32"></stop>
+          <stop offset="100%" stop-color="<%= chart.collectedColor %>" stop-opacity="0"></stop>
+        </linearGradient>
+        <linearGradient id="lc-expenses" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="<%= chart.secondColor %>" stop-opacity="0.20"></stop>
+          <stop offset="100%" stop-color="<%= chart.secondColor %>" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
+      <% chart.grid.forEach(function (line) { %>
+        <line class="grid-line" x1="<%= chart.margin.left %>" y1="<%= line.y %>" x2="<%= chart.width - chart.margin.right %>" y2="<%= line.y %>"></line>
+        <text class="axis-label" x="<%= chart.margin.left - 10 %>" y="<%= line.y + 4 %>" text-anchor="end"><%= line.label %></text>
+      <% }); %>
+      <path class="line-area" d="<%= chart.areaPath %>" fill="url(#lc-collected)"></path>
+      <% if (chart.hasExpenses) { %>
+        <path class="line-area" d="<%= chart.expensesAreaPath %>" fill="url(#lc-expenses)"></path>
+        <path class="line-stroke expense" pathLength="1" d="<%= chart.expensesPath %>" fill="none" stroke="<%= chart.secondColor %>" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      <% } %>
+      <path class="line-stroke" pathLength="1" d="<%= chart.linePath %>" fill="none" stroke="<%= chart.collectedColor %>" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+      <% chart.points.forEach(function (point) { %>
+        <g class="line-point">
+          <circle class="line-dot" cx="<%= point.x %>" cy="<%= point.collectedY %>" r="4.5"><title><%= point.label %> <%= chart.collectedLabel %>: <%= money(point.collected) %></title></circle>
+          <% if (chart.hasExpenses) { %>
+            <circle class="line-dot expense" cx="<%= point.x %>" cy="<%= point.expensesY %>" r="3.5"><title><%= point.label %> <%= chart.secondLabel %>: <%= money(point.expenses) %></title></circle>
+          <% } %>
+          <text class="x-label" x="<%= point.x %>" y="<%= chart.height - 14 %>" text-anchor="middle"><%= point.label %></text>
+        </g>
+      <% }); %>
+      <line class="grid-line" x1="<%= chart.margin.left %>" y1="<%= chart.baseline %>" x2="<%= chart.width - chart.margin.right %>" y2="<%= chart.baseline %>" stroke="#cfcabe"></line>
+    </svg>
+  </div>
+  <details class="chart-data">
+    <summary>View chart data as a table</summary>
+    <div class="table-wrap">
+      <table class="mini-table">
+        <thead><tr><th scope="col"><%= locals.chartPeriodWord || 'Month' %></th><th scope="col"><%= chart.collectedLabel %></th><% if (chart.hasExpenses) { %><th scope="col"><%= chart.secondLabel %></th><th scope="col">Net</th><% } %></tr></thead>
+        <tbody>
+          <% chart.points.forEach(function (point) { %>
+            <tr><td><%= point.label %></td><td><%= money(point.collected) %></td><% if (chart.hasExpenses) { %><td><%= money(point.expenses) %></td><td><%= money(point.collected - point.expenses) %></td><% } %></tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </details>
+<% } %>

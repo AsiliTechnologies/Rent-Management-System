@@ -1,0 +1,54 @@
+<div class="table-wrap">
+  <table class="data-table table-stack">
+    <thead>
+      <tr>
+        <th scope="col">Room / unit</th>
+        <th scope="col">Tenant</th>
+        <th scope="col" class="num">Monthly rent</th>
+        <th scope="col">Paid up to</th>
+        <th scope="col" class="num">Owed / extra paid</th>
+        <th scope="col" class="actions">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% rows.forEach(function (lease) { %>
+        <tr>
+          <td data-label="Room / unit">
+            <a class="table-link cell-main" href="/tenants/<%= lease.tenant_id %>"><%= lease.unit_label %></a>
+            <span class="cell-sub"><%= lease.unit_type || 'Room' %></span>
+          </td>
+          <td data-label="Tenant">
+            <a class="table-link" href="/tenants/<%= lease.tenant_id %>"><%= lease.tenant_name %></a>
+            <span class="cell-sub"><%= lease.tenant_phone || lease.tenant_email || 'No contact details yet' %></span>
+          </td>
+          <td data-label="Monthly rent" class="num"><strong><%= money(lease.rent_amount) %></strong></td>
+          <td data-label="Paid up to">
+            <% if (lease.paid_up_to) { %>
+              <span class="badge badge-<%= lease.paid_up_to >= todayMonth ? 'success' : (lease.ledger_balance > 0 ? 'danger' : 'neutral') %>"><%= monthLabel(lease.paid_up_to) %></span>
+              <% if (lease.paid_up_to > todayMonth) { %><span class="cell-sub">Ahead of this month</span><% } %>
+              <% if (lease.months_behind > 0) { %><span class="cell-sub"><%= lease.months_behind %> month<%= lease.months_behind === 1 ? '' : 's' %> behind</span><% } %>
+            <% } else { %>
+              <span class="text-muted">Not recorded</span>
+            <% } %>
+          </td>
+          <td data-label="Owed / extra paid" class="num" title="Rent due to this month minus payments received">
+            <% if (lease.ledger_balance > 0) { %>
+              <strong class="danger-text"><%= money(lease.ledger_balance) %></strong><span class="cell-sub">Unpaid rent · rent due minus payments</span>
+            <% } else if (lease.ledger_balance < 0) { %>
+              <strong class="success-text"><%= money(Math.abs(lease.ledger_balance)) %></strong><span class="cell-sub">Extra paid</span>
+            <% } else { %>
+              <strong>0</strong><span class="cell-sub">Nothing owed · paid up to date</span>
+            <% } %>
+          </td>
+          <td data-label="" class="actions">
+            <div class="row-actions">
+              <% if (can('billing.manage')) { %><a class="btn btn-primary btn-sm" href="/ledger/payments/new?lease_id=<%= lease.id %>">Record pay</a><% } %>
+              <a class="btn btn-secondary btn-sm" href="/tenants/<%= lease.tenant_id %>">View</a>
+              <% if (can('tenants.manage')) { %><a class="btn btn-ghost btn-sm" href="/tenants/<%= lease.tenant_id %>/edit" aria-label="Edit <%= lease.tenant_name %>" title="Edit tenant">Edit</a><% } %>
+            </div>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>

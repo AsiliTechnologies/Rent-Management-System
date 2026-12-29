@@ -1,0 +1,114 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/properties">Properties</a><span class="sep">/</span>
+  <% if (mode === 'edit') { %>
+    <a href="/properties/<%= unit.property_id %>"><%= properties[0] ? properties[0].name : 'Property' %></a><span class="sep">/</span><span class="current">Edit <%= unit.label %></span>
+  <% } else { %>
+    <span class="current">Add unit</span>
+  <% } %>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Unit</p>
+    <h1 class="page-title"><%= mode === 'edit' ? 'Edit unit' : 'Add a unit' %></h1>
+    <p class="page-sub">A unit is one space you can let to a tenant: a house, flat, room, shop or office.</p>
+  </div>
+</div>
+
+<form class="form-card glass-strong" method="post" action="<%= mode === 'edit' ? '/properties/' + unit.property_id + '/units/' + unitId : '/properties/' + unit.property_id + '/units' %>" data-submit-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Unit details</h2>
+      <p>A short name, for example “Flat 2B”.</p>
+    </div>
+    <%- include('../../partials/errors', { errors: errors }) %>
+    <div class="form-grid">
+      <div class="field">
+        <label for="property_id">Property <span class="req">*</span></label>
+        <% if (propertyLocked) { %>
+          <input type="hidden" name="property_id" value="<%= unit.property_id %>">
+          <div class="static-field"><%= properties[0] ? properties[0].name : 'Property #' + unit.property_id %></div>
+          <span class="field-hint">A unit cannot move to another property after it is created. This protects lease and payment records.</span>
+        <% } else { %>
+          <select id="property_id" name="property_id" required aria-invalid="<%= fieldError(errors, 'property_id') ? 'true' : 'false' %>" aria-describedby="property_id-error">
+            <% properties.forEach(function (property) { %>
+              <option value="<%= property.id %>" <%- String(unit.property_id) === String(property.id) ? 'selected' : '' %>><%= property.name %><%= property.city ? ' · ' + property.city : '' %></option>
+            <% }); %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'property_id' }) %>
+        <% } %>
+      </div>
+      <div class="field">
+        <label for="label">Unit name or number <span class="req">*</span></label>
+        <input id="label" name="label" type="text" value="<%= unit.label %>" maxlength="80" required autofocus placeholder="e.g. Flat 2B" aria-invalid="<%= fieldError(errors, 'label') ? 'true' : 'false' %>" aria-describedby="label-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'label' }) %>
+      </div>
+      <div class="field">
+        <label for="unit_type">Type <span class="opt">optional</span></label>
+        <select id="unit_type" name="unit_type">
+          <option value="">Choose a type</option>
+          <% unitTypes.forEach(function (type) { %>
+            <option value="<%= type %>" <%- unit.unit_type === type ? 'selected' : '' %>><%= type %></option>
+          <% }); %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="status">Availability</label>
+        <% if (occupancyLocked) { %>
+          <div class="static-field"><span class="badge badge-info">Occupied</span><span class="text-muted" style="margin-left: 8px;">End the active lease to make it available.</span></div>
+        <% } else { %>
+          <select id="status" name="status" aria-invalid="<%= fieldError(errors, 'status') ? 'true' : 'false' %>" aria-describedby="status-error">
+            <option value="vacant" <%- unit.status === 'vacant' ? 'selected' : '' %>>Available for rent</option>
+            <option value="maintenance" <%- unit.status === 'maintenance' ? 'selected' : '' %>>Under maintenance — not lettable</option>
+            <option value="not_billed" <%- unit.status === 'not_billed' ? 'selected' : '' %>>House owner's room — not billed</option>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'status' }) %>
+          <span class="field-hint">Occupied is set automatically when you start a lease.</span>
+        <% } %>
+      </div>
+      <div class="field">
+        <label for="bedrooms">Bedrooms <span class="opt">optional</span></label>
+        <input id="bedrooms" name="bedrooms" type="number" inputmode="numeric" min="0" max="20" step="1" value="<%= unit.bedrooms %>" placeholder="e.g. 2" aria-invalid="<%= fieldError(errors, 'bedrooms') ? 'true' : 'false' %>" aria-describedby="bedrooms-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'bedrooms' }) %>
+      </div>
+      <div class="field">
+        <label for="bathrooms">Bathrooms <span class="opt">optional</span></label>
+        <input id="bathrooms" name="bathrooms" type="number" inputmode="numeric" min="0" max="20" step="1" value="<%= unit.bathrooms %>" placeholder="e.g. 1" aria-invalid="<%= fieldError(errors, 'bathrooms') ? 'true' : 'false' %>" aria-describedby="bathrooms-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'bathrooms' }) %>
+      </div>
+      <div class="field">
+        <label for="rent_amount">Expected rent per month <span class="req">*</span></label>
+        <div class="input-suffix">
+          <input id="rent_amount" name="rent_amount" type="number" inputmode="decimal" min="0" step="0.01" value="<%= unit.rent_amount %>" required placeholder="0.00" aria-invalid="<%= fieldError(errors, 'rent_amount') ? 'true' : 'false' %>" aria-describedby="rent_amount-error">
+          <span class="suffix"><%= settings.currency %></span>
+        </div>
+        <%- include('../../partials/field-error', { errors: errors, field: 'rent_amount' }) %>
+        <span class="field-hint">Used as the suggested rent when you start a lease. If the unit has an active lease, saving a new amount also updates that lease's monthly rent and amount owed. Enter 0 if you set rent per lease.</span>
+      </div>
+      <div class="field field-full">
+        <label for="notes">Unit notes <span class="opt">optional</span></label>
+        <textarea id="notes" name="notes" maxlength="500" rows="3" placeholder="Meter number, condition, key holder, or anything useful at handover."><%= unit.notes %></textarea>
+      </div>
+    </div>
+  </div>
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="<%= mode === 'edit' ? '/properties/' + unit.property_id : '/properties/' + unit.property_id %>">Cancel</a>
+    <button class="btn btn-primary" type="submit"><%= mode === 'edit' ? 'Save unit' : 'Add unit' %> <%- icon('arrow-right') %></button>
+  </div>
+</form>
+
+<% if (mode === 'edit' && can('records.delete')) { %>
+  <div class="card card-pad mt-16">
+    <div class="section-head" style="margin-bottom: 4px;">
+      <div>
+        <h2 class="section-title">Remove this unit</h2>
+        <p class="section-sub">Units with lease history cannot be deleted. Edit them instead to keep your records complete.</p>
+      </div>
+      <form method="post" action="/properties/<%= unit.property_id %>/units/<%= unitId %>/delete" data-confirm="Delete unit <%= unit.label %>? This cannot be undone." data-submit-once>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash') %>Delete unit</button>
+      </form>
+    </div>
+  </div>
+<% } %>

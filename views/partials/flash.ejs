@@ -1,0 +1,11 @@
+<% if (flash && flash.length) { %>
+  <div class="flash-stack" aria-live="polite">
+    <% flash.forEach(function (item) { %>
+      <div class="flash flash-<%= item.type === 'warning' ? 'warning' : item.type %>" role="<%= item.type === 'error' ? 'alert' : 'status' %>">
+        <%- icon(item.type === 'success' ? 'check' : item.type === 'error' || item.type === 'warning' ? 'alert' : 'shield') %>
+        <div><%= item.message %></div>
+        <button class="flash-close" type="button" data-flash-close aria-label="Dismiss message"><%- icon('x', 'icon-sm') %></button>
+      </div>
+    <% }); %>
+  </div>
+<% } %>

@@ -1,0 +1,8 @@
+<% if (errors && errors.length) { %>
+  <div class="error-summary" role="alert">
+    <strong><%- icon('alert', 'icon-sm') %>Please check the following:</strong>
+    <ul>
+      <% errors.forEach(function (item) { %><li><%= item && typeof item === 'object' ? item.message : item %></li><% }); %>
+    </ul>
+  </div>
+<% } %>

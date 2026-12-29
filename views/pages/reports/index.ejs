@@ -1,0 +1,451 @@
+<%
+  const totalMethod = report.methods.reduce(function (sum, row) { return sum + row.total; }, 0);
+  const exportQuery = '?from=' + from + '&to=' + to;
+  const yearLabels = report.yearly.map(function (row) { return row.label; });
+  const yearRangeText = yearLabels.length ? (yearLabels.length === 1 ? yearLabels[0] : yearLabels[0] + ' – ' + yearLabels[yearLabels.length - 1]) : 'Selected period';
+  const chartWord = chartMode === 'month' ? 'month' : 'year';
+  const chartHeading = (chart.hasExpenses ? 'Cash trend by ' : 'Rent collected by ') + chartWord;
+  const chartSubtitle = 'Rent you collected each ' + chartWord + ', ' + (chartMode === 'month' ? fmtDate(from) + ' to ' + fmtDate(to) : yearRangeText);
+  const totalUnits = report.properties.reduce(function (sum, row) { return sum + row.total_units; }, 0);
+  const occupiedUnits = report.properties.reduce(function (sum, row) { return sum + row.occupied_units; }, 0);
+  const billableUnits = report.properties.reduce(function (sum, row) { return sum + row.billable_units; }, 0);
+  const occupancyPct = billableUnits > 0 ? Math.round((occupiedUnits / billableUnits) * 100) : 0;
+  const methodIcons = { cash: 'wallet', mobile_money: 'receipt', bank_transfer: 'building', card: 'wallet', cheque: 'file-text', other: 'chart' };
+  const palette = ['#0f8f86', '#3b6fe0', '#48c2a3', '#e39a5c', '#8b7fe8', '#5ab4d6'];
+  const donutR = 82;
+  const donutC = 2 * Math.PI * donutR;
+  const totalCollected = report.properties.reduce(function (sum, row) { return sum + row.collected; }, 0);
+  let donutCursor = 0;
+  const donutSegments = report.properties.map(function (property, index) {
+    const share = totalCollected > 0 ? property.collected / totalCollected : 0;
+    const len = share * donutC;
+    const mid = ((donutCursor + len / 2) / donutC) * Math.PI * 2;
+    const segment = {
+      name: property.name,
+      color: palette[index % palette.length],
+      collected: property.collected,
+      owed: property.outstanding,
+      behind: property.behind,
+      pct: Math.round(share * 100),
+      dash: Math.max(0, len - (len > 4 ? 2.5 : 0)).toFixed(1),
+      gap: donutC.toFixed(1),
+      offset: (-donutCursor).toFixed(1),
+      shiftX: (Math.cos(mid) * 7).toFixed(1),
+      shiftY: (Math.sin(mid) * 7).toFixed(1),
+    };
+    donutCursor += len;
+    return segment;
+  });
+%>
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Operations · <%= fmtDate(from) %> – <%= fmtDate(to) %></p>
+    <h1 class="page-title">Reports</h1>
+    <p class="page-sub">Rent and costs for the dates you pick.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="#saved-reports"><%- icon('file-text') %>Saved reports</a>
+    <a class="btn btn-secondary" href="#downloads"><%- icon('download') %>Download records</a>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid-3">
+  <article class="kpi kpi-hero">
+    <div class="kpi-top"><span class="kpi-label">Total</span><span class="kpi-icon"><%- icon('wallet') %></span></div>
+    <div class="kpi-value kpi-money"><%= money(report.collected) %></div>
+    <div class="kpi-meta">
+      <span class="trend <%= report.net < 0 ? 'down' : '' %>">Net cash <%= money(report.net) %></span>
+      <span>Payments received from <%= fmtDate(from) %> to <%= fmtDate(to) %></span>
+    </div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-top"><span class="kpi-label">Total expenses</span><span class="kpi-icon info"><%- icon('chart') %></span></div>
+    <div class="kpi-value kpi-money"><%= money(report.expenses) %></div>
+    <div class="kpi-meta"><span><%= report.expenses > 0 ? 'Costs recorded from ' + fmtDate(from) + ' to ' + fmtDate(to) : 'No expenses recorded for these dates' %></span></div>
+  </article>
+  <article class="kpi kpi-owed">
+    <div class="kpi-top"><span class="kpi-label">Total outstanding</span><span class="kpi-icon"><%- icon('alert') %></span></div>
+    <div class="kpi-value kpi-money"><%= money(report.outstandingNow) %></div>
+    <div class="kpi-meta"><span>Unpaid rent on active leases today</span></div>
+  </article>
+</div>
+
+<div class="dash-grid dash-grid-equal" style="margin-bottom: 20px;">
+  <section class="card col-7">
+    <div class="card-head">
+      <div>
+        <h2>Property figures</h2>
+        <p>Rooms, rent and money owed for each property.</p>
+      </div>
+      <% if (can('properties.manage')) { %><a class="btn-link" href="/properties">All properties <%- icon('arrow-right', 'icon-sm') %></a><% } %>
+    </div>
+    <% if (report.properties.length === 0) { %>
+      <div class="empty empty-sm">
+        <span class="empty-icon"><%- icon('building') %></span>
+        <h3 class="empty-title">No properties yet</h3>
+        <p class="empty-text">Add properties, units and leases to see figures here.</p>
+        <% if (can('properties.manage')) { %><a class="btn btn-primary" href="/properties/new"><%- icon('plus') %>Add property</a><% } %>
+      </div>
+    <% } else { %>
+      <div class="pf-list">
+        <% report.properties.forEach(function (property) { %>
+          <div class="pf-row">
+            <div class="pf-row-head">
+              <div class="pf-id">
+                <% if (can('properties.manage')) { %><a class="table-link pf-name" href="/properties/<%= property.id %>"><%= property.name %></a><% } else { %><span class="pf-name"><%= property.name %></span><% } %>
+                <span class="cell-sub"><%= property.city || 'Location not set' %></span>
+              </div>
+              <div class="pf-rooms">
+                <strong><%= property.occupied_units %> / <%= property.billable_units %></strong>
+                <span>rooms · <%= property.occupancy_pct %>% occupied</span>
+              </div>
+            </div>
+            <div class="pf-stats">
+              <div class="pf-stat"><span>Collected</span><strong><%= money(property.collected) %></strong></div>
+              <div class="pf-stat"><span>Expenses</span><strong><%= money(property.expenses) %></strong></div>
+              <div class="pf-stat"><span>Owed today</span><strong class="<%= property.outstanding > 0 ? 'danger-text' : '' %>"><%= money(property.outstanding) %></strong></div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+    <div class="card-foot">
+      <span><%= occupiedUnits %> of <%= billableUnits %> rooms occupied · <%= report.rentRoll.length %> active lease<%= report.rentRoll.length === 1 ? '' : 's' %></span>
+      <span>Owed today: <strong class="<%= report.outstandingNow > 0 ? 'danger-text' : '' %>"><%= money(report.outstandingNow) %></strong></span>
+    </div>
+  </section>
+
+  <section class="card col-5">
+    <div class="card-head">
+      <div>
+        <h2>Performance by property</h2>
+        <p>Share of collected rent by property.</p>
+      </div>
+    </div>
+    <% if (report.properties.length === 0) { %>
+      <div class="empty empty-sm">
+        <span class="empty-icon"><%- icon('building') %></span>
+        <h3 class="empty-title">No properties yet</h3>
+        <p class="empty-text">Add properties, units and leases to see performance here.</p>
+        <% if (can('properties.manage')) { %><a class="btn btn-primary" href="/properties/new"><%- icon('plus') %>Add property</a><% } %>
+      </div>
+    <% } else { %>
+      <div class="card-body perf-body" data-perf>
+        <div class="perf-donut" data-perf-donut role="img" aria-label="Total collected <%= money(totalCollected) %> across <%= report.properties.length %> properties">
+          <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <circle class="perf-track" cx="100" cy="100" r="<%= donutR %>"></circle>
+            <% donutSegments.forEach(function (segment, index) { %>
+              <% if (Number(segment.dash) > 0) { %>
+                <circle class="perf-seg" data-perf-index="<%= index %>" style="--tx: <%= segment.shiftX %>px; --ty: <%= segment.shiftY %>px;" cx="100" cy="100" r="<%= donutR %>" stroke="<%= segment.color %>" stroke-dasharray="<%= segment.dash %> <%= segment.gap %>" stroke-dashoffset="<%= segment.offset %>"></circle>
+              <% } %>
+            <% }); %>
+          </svg>
+          <div class="perf-centre">
+            <div class="perf-centre-state perf-centre-total">
+              <span>Total</span>
+              <strong data-count><%= money(totalCollected) %></strong>
+            </div>
+            <% donutSegments.forEach(function (segment, index) { %>
+              <div class="perf-centre-state perf-centre-seg" data-perf-index="<%= index %>">
+                <span><%= segment.name %></span>
+                <strong><%= segment.pct %>%</strong>
+                <em><%= money(segment.collected) %></em>
+              </div>
+            <% }); %>
+          </div>
+        </div>
+        <ul class="perf-legend">
+          <% donutSegments.forEach(function (segment, index) { %>
+            <li class="perf-legend-item" data-perf-index="<%= index %>" tabindex="0">
+              <span class="perf-dot" style="background: <%= segment.color %>;"></span>
+              <span class="perf-legend-text">
+                <span class="perf-legend-name"><%= segment.name %> · <%= segment.pct %>%</span>
+                <strong class="perf-legend-amount" data-count><%= money(segment.collected) %></strong>
+                <span class="perf-legend-sub"><span class="<%= segment.owed > 0 ? 'danger-text' : '' %>"><%= segment.owed > 0 ? 'Owed today ' + money(segment.owed) : 'Nothing owed' %></span><% if (segment.behind > 0) { %> · <%= segment.behind %>&nbsp;tenant<%= segment.behind === 1 ? '' : 's' %>&nbsp;behind<% } %></span>
+              </span>
+            </li>
+          <% }); %>
+        </ul>
+      </div>
+    <% } %>
+    <div class="card-foot">
+      <span>Owed today: <strong class="<%= report.outstandingNow > 0 ? 'danger-text' : '' %>"><%= money(report.outstandingNow) %></strong></span>
+      <% if (can('properties.manage')) { %><a class="btn-link" href="/properties">All properties <%- icon('arrow-right', 'icon-sm') %></a><% } %>
+    </div>
+  </section>
+</div>
+
+<div class="dash-grid dash-grid-equal" style="margin-bottom: 20px;">
+  <section class="card chart-card col-7">
+    <div class="card-head">
+      <div>
+        <h2><%= chartHeading %></h2>
+        <p><%= chartSubtitle %></p>
+      </div>
+      <div class="chart-legend" aria-label="Chart legend">
+        <span class="legend-item"><span class="legend-dot"></span>Collected</span>
+        <% if (chart.hasExpenses) { %><span class="legend-item"><span class="legend-dot accent"></span>Expenses</span><% } %>
+      </div>
+    </div>
+    <div class="card-body">
+      <%- include('../../partials/line-chart', { chart: chart, chartEmptyText: 'Payments for these dates will appear here.', chartAriaLabel: chartAriaLabel, chartPeriodWord: chartPeriodWord }) %>
+    </div>
+  </section>
+
+  <section class="card lift col-5" data-tour="reports-new">
+    <div class="card-head">
+      <div>
+        <h2>Create a report</h2>
+        <p>Pick dates, then show or save the report.</p>
+      </div>
+    </div>
+    <form method="post" action="/reports" class="report-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="from">From date <span class="req">*</span></label>
+        <input id="from" name="from" type="date" value="<%= from %>" required>
+      </div>
+      <div class="field">
+        <label for="to">To date <span class="req">*</span></label>
+        <input id="to" name="to" type="date" value="<%= to %>" required>
+      </div>
+      <div class="field">
+        <label for="title">Report title <span class="opt">optional</span></label>
+        <input id="title" name="title" type="text" maxlength="160" value="" placeholder="e.g. Paid Rent Report December 2026">
+      </div>
+      <details class="adjust-fold">
+        <summary><%- icon('chevron-right', 'icon-sm fold-chevron') %>Commission adjustment <span class="opt">optional</span></summary>
+        <div class="adjust-fold-body">
+          <div class="field">
+            <label for="adjustment">Commission adjustment <span class="opt">optional</span></label>
+            <div class="input-suffix">
+              <input id="adjustment" name="adjustment" type="number" step="0.01" value="" placeholder="0.00">
+              <span class="suffix"><%= settings.currency %></span>
+            </div>
+            <span class="field-hint">Use a minus sign in the adjustment to reduce commission, e.g. -20000.</span>
+          </div>
+          <div class="field">
+            <label for="adjustment_note">Adjustment note <span class="opt">optional</span></label>
+            <input id="adjustment_note" name="adjustment_note" type="text" maxlength="500" value="" placeholder="Why commission changed">
+          </div>
+        </div>
+      </details>
+      <p class="form-note">Saved reports use new payments only. Commission is 5% plus the adjustment.</p>
+      <div class="btn-group report-form-actions">
+        <button class="btn btn-secondary" type="submit" name="action" value="show"><%- icon('filter') %>Show figures</button>
+        <button class="btn btn-primary" type="submit" formaction="/ledger/reports" name="action" value="create"><%- icon('printer') %>Create &amp; print report</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<div class="dash-grid" style="margin-bottom: 20px;">
+  <section class="card col-4">
+    <div class="card-head">
+      <div><h2>Payment methods</h2><p>How tenants paid.</p></div>
+      <span class="badge badge-neutral"><%= report.methods.length %> method<%= report.methods.length === 1 ? '' : 's' %></span>
+    </div>
+    <% if (report.methods.length === 0) { %>
+      <div class="card-body">
+        <div class="panel-empty"><strong>No payments in this period</strong>Record a payment or widen the date range to see how tenants paid.</div>
+      </div>
+    <% } else { %>
+      <div class="card-body pm-body">
+        <div class="pm-cards">
+          <% report.methods.forEach(function (row, index) { %>
+            <% var sharePct = totalMethod > 0 ? Math.round((row.total / totalMethod) * 100) : 0; %>
+            <article class="pm-card pm-c<%= index % 6 %>">
+              <div class="pm-card-top">
+                <span class="pm-card-icon"><%- icon(methodIcons[row.method] || 'wallet') %></span>
+                <span class="pm-card-share"><%= sharePct %>%</span>
+              </div>
+              <span class="pm-card-name"><%= METHOD_LABELS[row.method] || row.method %></span>
+              <strong class="pm-card-total" data-count><%= money(row.total) %></strong>
+              <span class="pm-card-sub"><%= row.entries %> payment<%= row.entries === 1 ? '' : 's' %> · <%= sharePct %>% of collected</span>
+            </article>
+          <% }); %>
+        </div>
+      </div>
+    <% } %>
+    <div class="card-foot">
+      <span>Total collected in the period</span>
+      <strong style="color: var(--ink);"><%= money(report.collected) %></strong>
+    </div>
+  </section>
+
+  <section class="card col-8" id="downloads">
+    <div class="card-head">
+      <div>
+        <h2>Download records</h2>
+        <p>CSV files for the report dates.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="download-grid">
+        <a class="download-card" href="/reports/export/rent-roll<%= exportQuery %>">
+          <span class="download-icon"><%- icon('building') %></span>
+          <span class="download-text"><strong>Rent roll</strong><small>Active leases with rent, paid up to and balance</small></span>
+          <span class="download-arrow"><%- icon('download', 'icon-sm') %></span>
+        </a>
+        <a class="download-card" href="/reports/export/payments<%= exportQuery %>">
+          <span class="download-icon"><%- icon('wallet') %></span>
+          <span class="download-text"><strong>Rent payments</strong><small>Every payment, with cancelled payments marked</small></span>
+          <span class="download-arrow"><%- icon('download', 'icon-sm') %></span>
+        </a>
+        <a class="download-card" href="/reports/export/ledger<%= exportQuery %>">
+          <span class="download-icon"><%- icon('file-text') %></span>
+          <span class="download-text"><strong>Rent ledger</strong><small>Tenant balances for the date range</small></span>
+          <span class="download-arrow"><%- icon('download', 'icon-sm') %></span>
+        </a>
+        <a class="download-card" href="/reports/export/expenses<%= exportQuery %>">
+          <span class="download-icon"><%- icon('receipt') %></span>
+          <span class="download-text"><strong>Expenses</strong><small>Costs recorded in the date range</small></span>
+          <span class="download-arrow"><%- icon('download', 'icon-sm') %></span>
+        </a>
+      </div>
+      <p class="form-note">Tenant statements are on each tenant’s page.</p>
+    </div>
+  </section>
+</div>
+
+<section class="card lift" id="saved-reports" style="margin-bottom: 20px;" data-tour="reports-list">
+  <details class="card-fold">
+  <summary class="card-head card-fold-summary">
+    <div>
+      <h2>Saved rent reports</h2>
+      <p>Open a report to view or print it.</p>
+    </div>
+    <span class="pill-row">
+      <span class="badge badge-neutral"><%= rentReports.length %> saved</span>
+      <span class="fold-chevron"><%- icon('chevron-right') %></span>
+    </span>
+  </summary>
+  <div class="card-fold-body">
+  <% if (rentReports.length === 0) { %>
+    <div class="empty empty-sm">
+      <span class="empty-icon"><%- icon('receipt') %></span>
+      <h3 class="empty-title">No rent reports yet</h3>
+      <p class="empty-text">Use Create a report on this page to make one from rent payments in a date range.</p>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Period</th>
+            <th scope="col">Report</th>
+            <th scope="col" class="num">Payments</th>
+            <th scope="col" class="num">Rent total</th>
+            <th scope="col" class="num">Adjustment</th>
+            <th scope="col" class="num">5% commission</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rentReports.forEach(function (row) { %>
+            <tr>
+              <td data-label="Period"><span class="cell-main"><%= row.period_label %></span><% if (row.notes) { %><span class="cell-sub">Has correction note</span><% } %></td>
+              <td data-label="Report"><%= row.title %></td>
+              <td data-label="Payments" class="num"><%= row.payment_count %></td>
+              <td data-label="Rent total" class="num"><strong class="success-text"><%= money(row.rent_total) %></strong></td>
+              <td data-label="Adjustment" class="num"><%= row.adjustment ? money(row.adjustment) : '—' %></td>
+              <td data-label="Commission" class="num"><strong class="success-text"><%= money(row.commission) %></strong></td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-secondary btn-sm" href="/ledger/reports/<%= row.id %>">View / print</a>
+                  <a class="btn btn-ghost btn-sm" href="/ledger/reports/<%= row.id %>/export">Export CSV</a>
+                  <% if (isOwner) { %><a class="btn btn-ghost btn-sm" href="/ledger/reports/<%= row.id %>/edit">Edit</a><% } %>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+  </div>
+  </details>
+</section>
+
+<section class="card" style="margin-bottom: 20px;">
+  <details class="card-fold">
+  <summary class="card-head card-fold-summary">
+    <div>
+      <h2>Rent roll</h2>
+      <p>Every active lease, its rent and balance.</p>
+    </div>
+    <span class="pill-row">
+      <span class="badge badge-neutral"><%= report.rentRoll.length %> active lease<%= report.rentRoll.length === 1 ? '' : 's' %></span>
+      <span class="fold-chevron"><%- icon('chevron-right') %></span>
+    </span>
+  </summary>
+  <div class="card-fold-body">
+  <% if (report.rentRoll.length === 0) { %>
+    <div class="empty empty-sm">
+      <span class="empty-icon"><%- icon('file-text') %></span>
+      <h3 class="empty-title">No active leases</h3>
+      <p class="empty-text">Start a lease to add a tenant and unit to the rent roll.</p>
+      <% if (can('tenants.manage')) { %><a class="btn btn-primary" href="/leases/new"><%- icon('plus') %>Start a lease</a><% } %>
+    </div>
+  <% } else { %>
+    <ul class="tenant-quick-list" aria-label="Tenants in the rent roll">
+      <% report.rentRoll.forEach(function (row) { %>
+        <li>
+          <a class="tenant-quick-row" href="/tenants/<%= row.tenant_id %>" aria-label="View <%= row.tenant_name %>">
+            <span class="tenant-quick-dot <%= row.balance > 0 ? 'behind' : 'cleared' %>" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= row.tenant_name %></span>
+              <span class="tenant-quick-sub">Room <%= row.unit_label %> · <%= row.balance > 0 ? money(row.balance) + ' owed' : 'Paid up' %></span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <p class="card-foot quick-only"><span><%= report.rentRoll.length %> active lease<%= report.rentRoll.length === 1 ? '' : 's' %></span><span>Balance owed: <strong><%= money(report.rentRollBalance) %></strong></span></p>
+    <div class="table-wrap quick-source">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Property / unit</th>
+            <th scope="col">Tenant</th>
+            <th scope="col">Lease start</th>
+            <th scope="col">Rent due day</th>
+            <th scope="col" class="num">Monthly rent</th>
+            <th scope="col" class="num">Balance</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.rentRoll.forEach(function (row) { %>
+            <tr>
+              <td data-label="Property / unit">
+                <span class="cell-main"><%= row.unit_label %></span>
+                <span class="cell-sub"><%= row.property_name %><%= row.property_city ? ' · ' + row.property_city : '' %></span>
+              </td>
+              <td data-label="Tenant">
+                <% if (can('tenants.manage')) { %><a class="table-link" href="/tenants/<%= row.tenant_id %>"><%= row.tenant_name %></a><% } else { %><span class="cell-main"><%= row.tenant_name %></span><% } %>
+                <span class="cell-sub"><%= row.tenant_phone || 'No phone number' %></span>
+              </td>
+              <td data-label="Lease start"><%= fmtDate(row.start_date) %><% if (row.end_date) { %><span class="cell-sub">Ends <%= fmtDate(row.end_date) %></span><% } %></td>
+              <td data-label="Rent due day">Day <%= row.billing_day %></td>
+              <td data-label="Monthly rent" class="num"><strong><%= money(row.rent_amount) %></strong></td>
+              <td data-label="Balance" class="num"><strong class="<%= row.balance > 0 ? 'danger-text' : '' %>"><%= money(row.balance) %></strong></td>
+              <td data-label="" class="actions"><% if (can('tenants.manage')) { %><a class="btn btn-secondary btn-sm" href="/tenants/<%= row.tenant_id %>">Open tenant</a><% } %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="cell-main">Totals</td>
+            <td class="num"><strong><%= money(report.rentRollRent) %></strong></td>
+            <td class="num"><strong><%= money(report.rentRollBalance) %></strong></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  <% } %>
+  </div>
+  </details>
+</section>

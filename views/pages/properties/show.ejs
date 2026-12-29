@@ -1,0 +1,163 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/properties">Properties</a><span class="sep">/</span><span class="current"><%= property.name %></span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Property · <%= occupancyPct %>% occupied</p>
+    <h1 class="page-title"><%= property.name %></h1>
+    <p class="page-sub"><%= location || 'No address has been added yet.' %>. <%= totalUnits %> unit<%= totalUnits === 1 ? '' : 's' %>, <%= occupied %> occupied.</p>
+  </div>
+  <div class="page-actions" data-tour="property-add-unit">
+    <a class="btn btn-secondary" href="/properties/<%= property.id %>/units/new"><%- icon('plus') %>Add unit</a>
+    <a class="btn btn-primary" href="/properties/<%= property.id %>/edit"><%- icon('edit') %>Edit property</a>
+  </div>
+</div>
+
+<div class="mini-stats" style="margin-bottom: 20px;">
+  <div class="mini-stat"><span>Units</span><strong data-count><%= totalUnits %></strong><small><%= occupied %> occupied · <%= vacant %> vacant<%= notBilled ? ' · ' + notBilled + ' not billed' : '' %></small></div>
+  <div class="mini-stat"><span>Rent collected this month</span><strong data-count><%= money(finance.collected_month) %></strong><small><%= monthLabel(today.slice(0, 7)) %></small></div>
+  <div class="mini-stat<%= finance.outstanding > 0 ? ' owed-surface' : '' %>"><span>Outstanding rent</span><strong data-count><%= money(finance.outstanding) %></strong><small>Rent still owed</small></div>
+</div>
+
+<div class="dash-grid">
+  <section class="card col-8" data-tour="property-units">
+    <div class="card-head">
+      <div>
+        <h2>Units &amp; occupancy</h2>
+        <p>Each room, its tenant and rent.</p>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="/properties/<%= property.id %>/units/new"><%- icon('plus') %>Add unit</a>
+    </div>
+    <% if (units.length === 0) { %>
+      <div class="empty empty-sm">
+        <span class="empty-icon"><%- icon('door') %></span>
+        <h3 class="empty-title">No units at this property yet</h3>
+        <p class="empty-text">Add each room, flat or shop you rent out.</p>
+        <a class="btn btn-primary" href="/properties/<%= property.id %>/units/new"><%- icon('plus') %>Add the first unit</a>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data-table table-stack">
+          <thead>
+            <tr>
+              <th scope="col">Unit</th>
+              <th scope="col">Status</th>
+              <th scope="col">Tenant</th>
+              <th scope="col" class="num">Rent</th>
+              <th scope="col" class="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% units.forEach(function (unit) { %>
+              <tr id="unit-<%= unit.id %>">
+                <td data-label="Unit">
+                  <span class="cell-main"><%= unit.label %></span>
+                  <span class="cell-sub"><%= [unit.unit_type, unit.bedrooms !== null ? unit.bedrooms + ' bed' : null, unit.bathrooms !== null ? unit.bathrooms + ' bath' : null].filter(Boolean).join(' · ') || 'Unit' %></span>
+                </td>
+                <td data-label="Status"><span class="badge badge-<%= badgeTone(unit.status) %>"><%= STATUS_LABELS[unit.status] %></span></td>
+                <td data-label="Tenant">
+                  <% if (unit.tenant_name) { %>
+                    <% if (can('tenants.manage')) { %><a class="table-link" href="/tenants/<%= unit.tenant_id %>"><%= unit.tenant_name %></a><% } else { %><span class="cell-main"><%= unit.tenant_name %></span><% } %>
+                    <% if (unit.lease_end) { %><span class="cell-sub">Lease ends <%= fmtDate(unit.lease_end) %></span><% } %>
+                  <% } else { %>
+                    <span class="text-muted"><%= unitAvailabilityText(unit.status) %></span>
+                  <% } %>
+                </td>
+                <td data-label="Rent" class="num">
+                  <% if (unit.active_lease_id) { %>
+                    <strong><%= money(unit.lease_rent) %></strong><span class="cell-sub">Lease rent</span>
+                  <% } else { %>
+                    <strong><%= money(unit.rent_amount) %></strong><span class="cell-sub"><%= unit.status === 'not_billed' ? 'Not billed' : 'Expected rent' %></span>
+                  <% } %>
+                </td>
+                <td data-label="" class="actions">
+                  <div class="row-actions">
+                    <% if (unit.active_lease_id && can('tenants.manage')) { %><a class="btn btn-secondary btn-sm" href="/tenants/<%= unit.tenant_id %>">Tenant</a><% } %>
+                    <a class="btn btn-ghost btn-icon btn-sm" href="/properties/<%= property.id %>/units/<%= unit.id %>/edit" aria-label="Edit unit <%= unit.label %>" title="Edit unit"><%- icon('edit') %></a>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <div class="stack col-4">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>This month at a glance</h2>
+          <p><%= monthLabel(today.slice(0, 7)) %></p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="key-value">
+          <div class="key-row"><span>Rent collected</span><strong class="success-text"><%= money(finance.collected_month) %></strong></div>
+          <div class="key-row"><span>Expenses</span><strong><%= money(finance.expenses_month) %></strong></div>
+          <div class="key-row"><span>Net cash this month</span><strong class="<%= finance.net_month < 0 ? 'danger-text' : '' %>"><%= money(finance.net_month) %></strong></div>
+          <div class="key-row total"><span>Outstanding rent</span><strong class="<%= finance.outstanding > 0 ? 'danger-text' : '' %>"><%= money(finance.outstanding) %></strong></div>
+        </div>
+        <div class="btn-group mt-16">
+          <% if (can('reports.view')) { %><a class="btn btn-secondary btn-sm" href="/reports?from=<%= today.slice(0, 7) %>-01&to=<%= today %>">Property report</a><% } %>
+          <% if (can('operations.manage')) { %><a class="btn btn-ghost btn-sm" href="/maintenance?property_id=<%= property.id %>">Maintenance history</a><% } %>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Open maintenance</h2>
+          <p><%= maintenance.length %> open at this property</p>
+        </div>
+        <% if (can('operations.manage')) { %><a class="btn-link" href="/maintenance/new?property_id=<%= property.id %>">Log issue <%- icon('plus', 'icon-sm') %></a><% } %>
+      </div>
+      <% if (maintenance.length === 0) { %>
+        <div class="panel-empty"><strong>Nothing open</strong>No maintenance issues are waiting here.</div>
+      <% } else { %>
+        <div class="list">
+          <% maintenance.forEach(function (item) { %>
+            <% if (can('operations.manage')) { %>
+            <a class="list-item" href="/maintenance/<%= item.id %>">
+              <div class="list-main">
+                <div class="list-title"><%= item.title %></div>
+                <div class="list-sub"><%= item.unit_label || 'Whole property' %> · reported <%= fmtDate(item.reported_on) %></div>
+              </div>
+              <div class="list-meta"><span class="badge badge-<%= badgeTone(item.priority) %>"><%= PRIORITY_LABELS[item.priority] %></span></div>
+            </a>
+            <% } else { %>
+            <div class="list-item">
+              <div class="list-main">
+                <div class="list-title"><%= item.title %></div>
+                <div class="list-sub"><%= item.unit_label || 'Whole property' %> · reported <%= fmtDate(item.reported_on) %></div>
+              </div>
+              <div class="list-meta"><span class="badge badge-<%= badgeTone(item.priority) %>"><%= PRIORITY_LABELS[item.priority] %></span></div>
+            </div>
+            <% } %>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+
+    <% if (property.notes) { %>
+      <details class="card card-pad note-fold">
+        <summary><h2 class="section-title" style="margin: 0;">Private notes</h2></summary>
+        <p class="page-sub" style="font-size: 13px; margin-top: 8px;"><%= property.notes %></p>
+      </details>
+    <% } %>
+
+    <% if (can('records.delete')) { %>
+      <section class="card card-pad">
+        <h2 class="section-title" style="margin-bottom: 6px;">Remove this property</h2>
+        <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">A property can only be deleted when it has no units, expenses, maintenance records or rent payments. This keeps your reports and receipt history intact.</p>
+        <form method="post" action="/properties/<%= property.id %>/delete" data-confirm="Delete <%= property.name %>? This cannot be undone." data-submit-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash') %>Delete property</button>
+        </form>
+      </section>
+    <% } %>
+  </div>
+</div>

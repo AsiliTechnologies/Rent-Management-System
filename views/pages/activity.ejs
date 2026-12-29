@@ -1,0 +1,51 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Administration · Admin only</p>
+    <h1 class="page-title">Activity log</h1>
+    <p class="page-sub">Important actions in the workspace. Entries are kept for 12 months.</p>
+  </div>
+  <% if (pager && pager.total > 0) { %>
+    <form method="post" action="/activity/clear" data-confirm="Clear the whole activity log? This cannot be undone." data-submit-once>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn btn-danger btn-sm" type="submit">Clear log</button>
+    </form>
+  <% } %>
+</div>
+
+<div class="card">
+  <% if (logs.length === 0) { %>
+    <div class="empty">
+      <span class="empty-icon"><%- icon('history') %></span>
+      <h2 class="empty-title">No activity recorded yet</h2>
+      <p class="empty-text">Actions will appear here as you and your team use the workspace.</p>
+      <a class="btn btn-secondary" href="/dashboard">Go to the dashboard</a>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Who</th>
+            <th scope="col">Action</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% logs.forEach(function (log) { %>
+            <tr>
+              <td data-label="When"><span class="nowrap"><%= fmtDateTime(log.created_at) %></span></td>
+              <td data-label="Who">
+                <span class="cell-main"><%= log.actor_name %></span>
+                <span class="cell-sub"><%= log.user_role ? (log.user_role === 'owner' ? 'Admin' : 'Manager') : 'System' %></span>
+              </td>
+              <td data-label="Action"><span class="badge badge-neutral"><%= log.action.replace(/\./g, ' ') %></span></td>
+              <td data-label="Details" style="min-width: 220px;"><%= log.details || '—' %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <%- include('../partials/pagination', { pager: pager }) %>
+  <% } %>
+</div>

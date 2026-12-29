@@ -1,0 +1,1 @@
+<% const fieldMessage = typeof fieldError === 'function' ? fieldError(errors, field) : null; %><% if (fieldMessage) { %><span class="field-error" id="<%= field %>-error"><%= fieldMessage %></span><% } %>

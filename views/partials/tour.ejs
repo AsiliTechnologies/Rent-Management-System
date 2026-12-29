@@ -1,0 +1,16 @@
+<% if (currentUser && tourKey) { %>
+<div class="tour-card no-print" data-tour-root data-tour-page="<%= tourKey %>" hidden role="dialog" aria-modal="false" aria-labelledby="tour-title">
+  <div class="tour-head">
+    <span class="tour-step" data-tour-step></span>
+    <button class="tour-close" type="button" data-tour-skip aria-label="Close guide" title="Close guide">×</button>
+  </div>
+  <h2 class="tour-title" id="tour-title" data-tour-title></h2>
+  <p class="tour-text" data-tour-text></p>
+  <div class="tour-actions">
+    <button class="btn btn-ghost btn-sm" type="button" data-tour-skip>Skip</button>
+    <span class="tour-spacer"></span>
+    <button class="btn btn-secondary btn-sm" type="button" data-tour-back hidden>Back</button>
+    <button class="btn btn-primary btn-sm" type="button" data-tour-next>Next</button>
+  </div>
+</div>
+<% } %>

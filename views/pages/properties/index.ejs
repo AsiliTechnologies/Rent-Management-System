@@ -1,0 +1,84 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Portfolio</p>
+    <h1 class="page-title">Properties</h1>
+    <p class="page-sub">Every property you manage, with rooms and rent.</p>
+  </div>
+  <div class="page-actions" data-tour="properties-add">
+    <a class="btn btn-primary" href="/properties/new"><%- icon('plus') %>Add property</a>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="/properties" role="search">
+  <div class="filter-field wide">
+    <label for="q">Search properties</label>
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <input id="q" name="q" type="search" value="<%= q %>" placeholder="Name, street, city or region">
+    </div>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Filter</button>
+    <% if (q) { %><a class="btn btn-ghost" href="/properties">Clear</a><% } %>
+  </div>
+  <p class="filter-summary"><strong><%= pager.total %></strong> propert<%= pager.total === 1 ? 'y' : 'ies' %></p>
+</form>
+
+<% if (properties.length === 0) { %>
+  <div class="card">
+    <div class="empty">
+      <span class="empty-icon"><%- icon('building') %></span>
+      <% if (q) { %>
+        <h2 class="empty-title">No properties match “<%= q %>”</h2>
+        <p class="empty-text">Try a shorter search, or clear the filter to see every property.</p>
+        <a class="btn btn-secondary" href="/properties">Clear search</a>
+      <% } else { %>
+        <h2 class="empty-title">No properties yet</h2>
+        <p class="empty-text">Add your first property. Then add its rooms and tenants.</p>
+        <a class="btn btn-primary" href="/properties/new"><%- icon('plus') %>Add your first property</a>
+      <% } %>
+    </div>
+  </div>
+<% } else { %>
+  <div class="property-grid" data-tour="properties-list">
+    <% properties.forEach(function (property, index) { %>
+      <article class="property-card" data-property-href="/properties/<%= property.id %>">
+        <div class="property-cover alt-<%= (index % 4) + 1 %>">
+          <div class="property-cover-top">
+            <div>
+              <p class="eyebrow">Property</p>
+              <h2><a href="/properties/<%= property.id %>"><%= property.name %></a></h2>
+            </div>
+            <% if (property.total_units === 0) { %>
+              <span class="badge">No units</span>
+            <% } else if (property.not_billed_units > 0 && property.occupied_units + property.not_billed_units === property.total_units) { %>
+              <span class="badge"><%= property.occupied_units %> let · <%= property.not_billed_units %> not billed</span>
+            <% } else if (property.occupied_units === property.billable_units) { %>
+              <span class="badge">Fully occupied</span>
+            <% } else { %>
+              <span class="badge"><%= property.occupied_units %> of <%= property.billable_units %> let</span>
+            <% } %>
+          </div>
+          <p class="loc"><%- icon('building') %><%= property.location || 'Location not set' %></p>
+        </div>
+        <div class="property-body">
+          <div>
+            <div class="occ-line"><span>Occupancy</span><strong><%= property.occupancy_pct %>%</strong></div>
+            <div class="progress" style="margin-top: 7px;" role="img" aria-label="<%= property.occupancy_pct %>% occupied">
+              <div class="progress-bar <%= property.occupancy_pct < 50 ? 'warn' : '' %>" style="width: <%= property.occupancy_pct %>%;"></div>
+            </div>
+          </div>
+          <div class="property-figures">
+            <div><span>Units</span><strong><%= property.total_units %></strong></div>
+            <div><span>Occupied</span><strong><%= property.occupied_units %></strong></div>
+            <div><span>Outstanding</span><strong class="<%= property.outstanding > 0 ? 'danger-text' : 'success-text' %>"><%= money(property.outstanding) %></strong></div>
+          </div>
+        </div>
+        <div class="property-foot">
+          <a class="btn-link" href="/properties/<%= property.id %>/units/new"><%- icon('plus', 'icon-sm') %>Add unit</a>
+        </div>
+      </article>
+    <% }); %>
+  </div>
+  <%- include('../../partials/pagination', { pager: pager }) %>
+<% } %>

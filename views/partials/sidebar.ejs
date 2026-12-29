@@ -1,0 +1,68 @@
+<%
+  const moreKeys = ['payments', 'tenants-past'];
+  const moreOpen = moreKeys.includes(activeNav);
+  const canProperties = can('properties.manage');
+  const canTenants = can('tenants.manage');
+  const canTenantsPage = canTenants || can('reports.view');
+  const canOperations = can('operations.manage');
+  const canReports = can('reports.view');
+  const canSettings = can('settings.manage');
+  const canTeam = can('team.manage');
+  const hasDaily = canProperties || canTenants || canOperations || canReports;
+  const hasMore = canReports || canTenantsPage;
+  const hasAdmin = canSettings || canTeam;
+%>
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <a class="sidebar-brand" href="/dashboard">
+    <span class="brand-mark" aria-hidden="true"><%- icon('home') %></span>
+    <span class="brand-copy"><span class="brand-name">Rent System</span><span class="brand-tag">Property ledger</span></span>
+  </a>
+
+  <div class="sidebar-portfolio">
+    <span>Portfolio</span>
+    <strong><%= settings.org_name %></strong>
+    <small><%= settings.currency %> · <%= settings.city || settings.timezone.split('/').pop().replace(/_/g, ' ') %></small>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Workspace">
+    <div class="nav-group">
+      <p class="nav-label">Overview</p>
+      <a class="nav-link" href="/dashboard" <%- activeNav === 'dashboard' ? 'aria-current="page"' : '' %>><%- icon('dashboard') %>Dashboard</a>
+    </div>
+    <% if (hasDaily) { %>
+    <div class="nav-group">
+      <p class="nav-label">Daily work</p>
+      <% if (canProperties) { %><a class="nav-link" href="/properties" <%- activeNav === 'properties' ? 'aria-current="page"' : '' %>><%- icon('building') %>Properties</a><% } %>
+      <% if (canTenantsPage) { %><a class="nav-link" href="/tenants" <%- activeNav === 'tenants' ? 'aria-current="page"' : '' %>><%- icon('users') %>Tenants</a><% } %>
+      <% if (canReports) { %><a class="nav-link" href="/ledger/invoices" <%- activeNav === 'invoices-receipts' ? 'aria-current="page"' : '' %>><%- icon('receipt') %>Invoices &amp; receipts</a><% } %>
+      <% if (canReports) { %><a class="nav-link" href="/reports" <%- activeNav === 'reports' ? 'aria-current="page"' : '' %>><%- icon('chart') %>Reports</a><% } %>
+      <% if (canOperations) { %><a class="nav-link" href="/maintenance" <%- activeNav === 'maintenance' ? 'aria-current="page"' : '' %>><%- icon('tool') %>Maintenance</a><% } %>
+    </div>
+    <% } %>
+    <% if (hasMore) { %>
+    <div class="nav-group">
+      <details class="nav-more" <%- moreOpen ? 'open' : '' %>>
+        <summary class="nav-more-toggle">
+          <span>More tools</span>
+          <%- icon('chevron-down', 'chev') %>
+        </summary>
+        <div class="nav-more-list">
+          <% if (canReports) { %><a class="nav-link" href="/ledger/payments" <%- activeNav === 'payments' ? 'aria-current="page"' : '' %>><%- icon('wallet') %>Payment history</a><% } %>
+          <% if (canTenantsPage) { %><a class="nav-link" href="/tenants/past" <%- activeNav === 'tenants-past' ? 'aria-current="page"' : '' %>><%- icon('history') %>Past tenants</a><% } %>
+        </div>
+      </details>
+    </div>
+    <% } %>
+    <div class="nav-group">
+      <% if (hasAdmin) { %><p class="nav-label">Administration</p><% } %>
+      <% if (canSettings) { %><a class="nav-link" href="/settings" <%- activeNav === 'settings' ? 'aria-current="page"' : '' %>><%- icon('settings') %>Settings</a><% } %>
+      <% if (canTeam) { %><a class="nav-link" href="/team" <%- activeNav === 'team' ? 'aria-current="page"' : '' %>><%- icon('team') %>Team</a><% } %>
+      <% if (canSettings) { %><a class="nav-link" href="/activity" <%- activeNav === 'activity' ? 'aria-current="page"' : '' %>><%- icon('history') %>Activity log</a><% } %>
+      <a class="nav-link" href="/account" <%- activeNav === 'account' ? 'aria-current="page"' : '' %>><%- icon('user') %>My account</a>
+    </div>
+  </nav>
+
+  <div class="sidebar-foot">
+    <p><%- icon('shield') %><span>Records are stored in your hosted MySQL database.</span></p>
+  </div>
+</aside>

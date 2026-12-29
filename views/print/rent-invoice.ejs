@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice <%= invoiceNo %> · <%= settings.org_name %></title>
+  <link rel="stylesheet" href="/css/print.css?v=<%= assetVersion %>">
+</head>
+<body class="print-body">
+  <%
+    const rent = Number(lease.rent_amount) || 0;
+    const balance = Math.max(0, Number(lease.ledger_balance) || 0);
+    const earlier = Math.max(0, Math.round((balance - rent) * 100) / 100);
+  %>
+  <div class="print-toolbar no-print">
+    <div class="print-toolbar-left">
+      <a class="toolbar-link" href="#" data-back data-fallback="/ledger/invoices">← Back</a>
+      <a class="toolbar-link" href="/ledger/invoices">Invoices &amp; receipts</a>
+    </div>
+    <div class="print-toolbar-right">
+      <span class="toolbar-note">A4 · choose “Save as PDF” in the print dialog to download.</span>
+      <button class="tool-btn" type="button" data-print>Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <article class="doc receipt-doc" aria-label="Rent invoice <%= invoiceNo %>">
+    <header class="doc-head">
+      <div class="doc-org">
+        <div class="doc-logo" aria-hidden="true"><%= settings.org_name.trim().charAt(0).toUpperCase() %></div>
+        <div>
+          <h1><%= settings.org_name %></h1>
+          <% const orgAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', '); %>
+          <% if (orgAddress) { %><p><%= orgAddress %></p><% } %>
+          <% const orgContact = [settings.phone, settings.email].filter(Boolean).join(' · '); %>
+          <% if (orgContact) { %><p><%= orgContact %></p><% } %>
+        </div>
+      </div>
+      <div class="doc-title">
+        <span>Rent invoice</span>
+        <strong><%= invoiceNo %></strong>
+        <p>Bill date: <%= formatDate(generatedOn, 'long') %></p>
+        <p>Due date: <%= formatDate(dueDate, 'long') %></p>
+      </div>
+    </header>
+
+    <section class="receipt-hero">
+      <div>
+        <span class="label">Bill to</span>
+        <strong><%= lease.tenant_name %></strong>
+        <% if (lease.tenant_phone || lease.tenant_email) { %><p><%= [lease.tenant_phone, lease.tenant_email].filter(Boolean).join(' · ') %></p><% } %>
+        <p>Room <%= lease.unit_label %> · <%= lease.property_name %></p>
+      </div>
+      <div class="receipt-amount">
+        <span class="label">Total to pay</span>
+        <strong><%= formatMoney(balance, settings.currency) %></strong>
+      </div>
+    </section>
+
+    <% if (balance > 0) { %>
+    <table class="doc-table">
+      <thead>
+        <tr>
+          <th scope="col">Charge</th>
+          <th scope="col" style="text-align: right;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Rent for <%= monthLabel(month) %></th>
+          <td style="text-align: right;"><%= formatMoney(rent, settings.currency) %></td>
+        </tr>
+        <% if (earlier > 0) { %>
+          <tr>
+            <th scope="row">Unpaid rent from earlier months</th>
+            <td style="text-align: right;"><%= formatMoney(earlier, settings.currency) %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+    <% } %>
+
+    <section class="invoice-box">
+      <h2>Room position</h2>
+      <p class="invoice-note">These values show the room today, after all recorded payments and voids.</p>
+      <div class="invoice-grid">
+        <div><span>Monthly rent</span><strong><%= formatMoney(rent, settings.currency) %></strong></div>
+        <div><span>Paid up to</span><strong><%= lease.paid_up_to ? monthLabel(lease.paid_up_to) : 'Not recorded' %></strong></div>
+        <div><span><%= balance > 0 ? 'Total to pay' : 'Owed' %></span><strong><%= formatMoney(balance, settings.currency) %></strong></div>
+      </div>
+    </section>
+
+    <% if (balance > 0 && lease.months_behind > 0) { %>
+      <p class="doc-note"><strong>Note:</strong> Paid up to <%= monthLabel(lease.paid_up_to) %>. This bill covers <%= lease.months_behind %> month<%= lease.months_behind === 1 ? '' : 's' %> of rent plus any old unpaid rent.</p>
+    <% } else if (balance <= 0) { %>
+      <p class="doc-note"><strong>This room is paid up.</strong> No payment is due for <%= monthLabel(month) %>.</p>
+    <% } %>
+
+    <% if (settings.payment_instructions) { %>
+      <p class="doc-note"><strong>Payment details:</strong> <%= settings.payment_instructions %></p>
+    <% } %>
+
+    <footer class="doc-foot" style="grid-template-columns: 1fr 1fr;">
+      <div><span>Issued by</span><strong><%= settings.org_name %></strong></div>
+      <div><span>Date issued</span><strong><%= formatDate(generatedOn, 'long') %></strong></div>
+    </footer>
+
+    <p class="doc-thanks">Please pay on time. Thank you.</p>
+  </article>
+
+  <script src="/js/print.js?v=<%= assetVersion %>" defer></script>
+</body>
+</html>

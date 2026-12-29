@@ -1,0 +1,179 @@
+<%
+  const chosen = Array.isArray(selectedPermissions) ? selectedPermissions : [];
+  const currentRole = member.role || 'manager';
+  const grantable = Array.isArray(grantablePermissions) ? grantablePermissions : null;
+%>
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/team">Team</a><span class="sep">/</span>
+  <span class="current"><%= mode === 'edit' ? 'Edit ' + member.name : 'Add team member' %></span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><%= mode === 'edit' ? 'Team member' : 'New team member' %></p>
+    <h1 class="page-title"><%= mode === 'edit' ? 'Edit team member' : 'Add a team member' %></h1>
+    <p class="page-sub">Pick the role and tick what they can do.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <form class="form-card glass-strong" id="team-form" method="post" action="<%= mode === 'edit' ? '/team/' + memberId : '/team' %>" data-submit-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (!lockSelf) { %><input type="hidden" name="permissions_submitted" value="1"><% } %>
+    <% if (mode === 'edit') { %><input type="hidden" name="status_submitted" value="1"><% } %>
+    <div class="form-section">
+      <div class="form-section-head">
+        <h2>Account details</h2>
+        <p><%= mode === 'edit' ? (lockSelf ? 'You can change your name or password. You cannot change your own role or tasks.' : 'Change the name, email, role or access.') : 'They can sign in as soon as you save.' %></p>
+      </div>
+      <%- include('../../partials/errors', { errors: errors }) %>
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Full name <span class="req">*</span></label>
+          <input id="name" name="name" type="text" value="<%= member.name %>" maxlength="120" required autofocus autocomplete="off" aria-invalid="<%= fieldError(errors, 'name') ? 'true' : 'false' %>" aria-describedby="name-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'name' }) %>
+        </div>
+        <div class="field">
+          <label for="email">Email address <span class="req">*</span></label>
+          <input id="email" name="email" type="email" value="<%= member.email %>" maxlength="160" required autocomplete="off" placeholder="name@example.com" aria-invalid="<%= fieldError(errors, 'email') ? 'true' : 'false' %>" aria-describedby="email-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'email' }) %>
+        </div>
+        <% if (mode === 'create' || lockSelf || canGrantOwner) { %>
+        <div class="field field-full">
+          <label for="password"><%= mode === 'edit' ? 'New password' : 'Password' %> <% if (mode === 'edit') { %><span class="opt">optional</span><% } else { %><span class="req">*</span><% } %></label>
+          <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" <%- mode === 'create' ? 'required' : '' %> placeholder="<%= mode === 'edit' ? 'Leave empty to keep the current password' : 'At least 8 characters' %>" aria-invalid="<%= fieldError(errors, 'password') ? 'true' : 'false' %>" aria-describedby="password-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'password' }) %>
+          <span class="field-hint"><%= mode === 'edit' ? 'Fill this only if the member forgot their password. You will need to share the new password with them.' : 'Use at least 8 characters. Share it with the member through a private channel.' %></span>
+        </div>
+        <% } else { %>
+        <div class="field field-full">
+          <label>Password</label>
+          <span class="field-hint">Only an admin can reset another member’s password.</span>
+        </div>
+        <% } %>
+        <div class="field">
+          <label for="role">Role <span class="req">*</span></label>
+          <% if (lockSelf) { %>
+            <select id="role" disabled>
+              <option value="manager" <%- currentRole === 'manager' ? 'selected' : '' %>>Manager — does only the ticked tasks</option>
+            </select>
+            <input type="hidden" name="role" value="<%= currentRole %>">
+            <span class="field-hint">You cannot change your own role. Ask an admin to change it.</span>
+          <% } else { %>
+            <select id="role" name="role" data-role-select required>
+              <option value="manager" <%- currentRole === 'manager' ? 'selected' : '' %>>Manager — does only the ticked tasks</option>
+              <% if (canGrantOwner) { %>
+                <option value="owner" <%- currentRole === 'owner' ? 'selected' : '' %>>Admin — full access to everything</option>
+              <% } %>
+            </select>
+            <span class="field-hint">
+              <% if (canGrantOwner) { %>
+                You can have two or more admins. Only an admin can give the Admin role or change an admin account. The system always keeps at least one active admin.
+              <% } else { %>
+                Only an admin can give the Admin role or change an admin account. You can add and change managers.
+              <% } %>
+            </span>
+          <% } %>
+        </div>
+        <% if (mode === 'edit') { %>
+          <div class="field">
+            <label>Account status</label>
+            <div class="check-field">
+              <% if (lockSelf) { %>
+                <input id="is_active" type="checkbox" value="1" checked disabled>
+                <input type="hidden" name="is_active" value="1">
+                <label for="is_active">Active — allow this person to sign in
+                  <span class="field-hint" style="display: block;">You cannot deactivate your own account. Ask an admin to do it.</span>
+                </label>
+              <% } else { %>
+                <input id="is_active" name="is_active" type="checkbox" value="1" <%- member.is_active ? 'checked' : '' %>>
+                <label for="is_active">Active — allow this person to sign in
+                  <span class="field-hint" style="display: block;">Untick to block access immediately. Their past records and activity stay in the system.</span>
+                </label>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="form-section" data-permission-block>
+      <div class="form-section-head">
+        <h2>What this manager can do</h2>
+        <% if (lockSelf) { %>
+          <p>You cannot change your own tasks. Ask an admin to change them.</p>
+        <% } else if (grantable) { %>
+          <p>Tick each task this manager may do. You can only give the tasks you already have. Only an admin can add or remove the other tasks.</p>
+        <% } else { %>
+          <p>Tick each task this manager may do. Admins always have every task, so this list applies to managers only.</p>
+        <% } %>
+      </div>
+      <div class="permission-grid">
+        <% permissionList.forEach(function (item) { %>
+          <% if (lockSelf) { %>
+            <label class="permission-item">
+              <input type="checkbox" value="<%= item.key %>" <%- chosen.indexOf(item.key) !== -1 ? 'checked' : '' %> disabled>
+              <span>
+                <strong><%= item.label %></strong>
+                <span class="field-hint" style="display: block;"><%= item.description %></span>
+              </span>
+            </label>
+          <% } else if (grantable && !grantable.includes(item.key)) { %>
+            <% if (chosen.indexOf(item.key) !== -1) { %>
+              <label class="permission-item">
+                <input type="checkbox" value="<%= item.key %>" checked disabled>
+                <span>
+                  <strong><%= item.label %></strong>
+                  <span class="field-hint" style="display: block;"><%= item.description %> Given by an admin. Only an admin can change this task.</span>
+                </span>
+              </label>
+            <% } %>
+          <% } else { %>
+            <label class="permission-item" for="perm_<%= item.key.replace('.', '_') %>">
+              <input id="perm_<%= item.key.replace('.', '_') %>" name="permissions" type="checkbox" value="<%= item.key %>" <%- currentRole === 'manager' && chosen.indexOf(item.key) !== -1 ? 'checked' : '' %>>
+              <span>
+                <strong><%= item.label %></strong>
+                <span class="field-hint" style="display: block;"><%= item.description %></span>
+              </span>
+            </label>
+          <% } %>
+        <% }); %>
+      </div>
+      <p class="form-note" data-owner-note <%= currentRole === 'owner' ? '' : 'hidden' %>>This member is an admin and can do every task above, plus any task added in a future update.</p>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="/team">Cancel</a>
+      <button class="btn btn-primary" type="submit"><%= mode === 'edit' ? 'Save member' : 'Create team member' %> <%- icon('arrow-right') %></button>
+    </div>
+  </form>
+
+  <div class="stack">
+    <section class="card card-pad">
+      <h2 class="section-title" style="margin-bottom: 10px;">Admins can do everything</h2>
+      <div class="stack-sm" style="font-size: 13px; color: var(--text);">
+        <p>Admins have every task on this page, including settings, team and deleting records. An admin oversees the whole system.</p>
+        <p>Only an admin can give the Admin role or change an admin account.</p>
+        <p>You can make more than one person an admin. If one admin is away, the other admin still has full access.</p>
+        <p>The last active admin cannot be removed or demoted. Make another admin first.</p>
+      </div>
+    </section>
+    <section class="card card-pad">
+      <% if (canGrantOwner) { %>
+        <h2 class="section-title" style="margin-bottom: 10px;">Managers do what you tick</h2>
+        <div class="stack-sm" style="font-size: 13px; color: var(--text);">
+          <p>A new manager starts with the daily tasks: properties, rooms, tenants, leases, invoices, payments, expenses, maintenance and reports.</p>
+          <p>Tick or untick any task at any time. The change applies on their next click.</p>
+          <p>If you untick a task, that page and its buttons are blocked for them.</p>
+        </div>
+      <% } else { %>
+        <h2 class="section-title" style="margin-bottom: 10px;">You can give the tasks you have</h2>
+        <div class="stack-sm" style="font-size: 13px; color: var(--text);">
+          <p>You can add managers and give them the tasks you already have.</p>
+          <p>Tasks that an admin gave stay as they are. Only an admin can add or remove those tasks.</p>
+          <p>You cannot change your own role or tasks, and you cannot deactivate your own account.</p>
+        </div>
+      <% } %>
+    </section>
+  </div>
+</div>

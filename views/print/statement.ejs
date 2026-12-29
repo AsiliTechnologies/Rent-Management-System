@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tenant statement · <%= tenant.full_name %> · <%= settings.org_name %></title>
+  <link rel="stylesheet" href="/css/print.css?v=<%= assetVersion %>">
+</head>
+<body class="print-body">
+  <div class="print-toolbar no-print">
+    <div class="print-toolbar-left">
+      <a class="toolbar-link" href="/tenants/<%= tenant.id %>">← Back to <%= tenant.full_name %></a>
+      <a class="toolbar-link" href="/tenants">All tenants</a>
+    </div>
+    <div class="print-toolbar-right">
+      <span class="toolbar-note">A4 · choose “Save as PDF” in the print dialog to download.</span>
+      <button class="tool-btn" type="button" data-print>Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <article class="doc statement-doc" aria-label="Tenant statement for <%= tenant.full_name %>">
+    <header class="doc-head">
+      <div class="doc-org">
+        <div class="doc-logo" aria-hidden="true"><%= settings.org_name.trim().charAt(0).toUpperCase() %></div>
+        <div>
+          <h1><%= settings.org_name %></h1>
+          <% const orgAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', '); %>
+          <% if (orgAddress) { %><p><%= orgAddress %></p><% } %>
+          <% const orgContact = [settings.phone, settings.email].filter(Boolean).join(' · '); %>
+          <% if (orgContact) { %><p><%= orgContact %></p><% } %>
+        </div>
+      </div>
+      <div class="doc-title">
+        <span>Tenant account statement</span>
+        <strong>As at <%= formatDate(generatedOn, 'long') %></strong>
+        <p>Rent charges and valid ledger payments on record</p>
+      </div>
+    </header>
+
+    <section class="statement-meta">
+      <div>
+        <span>Statement for</span>
+        <strong><%= tenant.full_name %></strong>
+        <% const tenantContact = [tenant.phone, tenant.email].filter(Boolean).join(' · '); %>
+        <% if (tenantContact) { %><p><%= tenantContact %></p><% } %>
+      </div>
+      <div class="statement-summary">
+        <div><span>Rent charged</span><strong><%= money(totals.charges) %></strong></div>
+        <div><span>Payments received</span><strong><%= money(totals.paid) %></strong></div>
+        <% if (Math.abs(totals.broughtForward) > 0.004) { %>
+          <div><span><%= totals.broughtForward > 0 ? 'Brought forward' : 'Credit brought forward' %></span><strong><%= money(Math.abs(totals.broughtForward)) %></strong></div>
+        <% } %>
+        <div class="due <%= totals.balance > 0 ? '' : 'clear' %>"><span><%= totals.balance < 0 ? 'Credit balance' : 'Balance due' %></span><strong><%= money(Math.abs(totals.balance)) %></strong></div>
+      </div>
+    </section>
+
+    <div class="statement-table-wrap">
+      <table class="doc-table statement-table">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col">Reference</th>
+            <th scope="col" class="num">Rent due</th>
+            <th scope="col" class="num">Payment</th>
+            <th scope="col" class="num">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (statement.length === 0) { %>
+            <tr class="empty-row"><td colspan="6">No rent charges or payments have been recorded for this tenant yet.</td></tr>
+          <% } %>
+          <% statement.forEach(function (entry) { %>
+            <tr>
+              <td class="nowrap"><%= formatDate(entry.date, 'short') %> <%= entry.date.slice(0, 4) %></td>
+              <td class="desc"><%= entry.description %></td>
+              <td class="ref"><%= entry.reference || '—' %></td>
+              <td class="num"><%= entry.debit ? money(entry.debit) : '—' %></td>
+              <td class="num credit"><%= entry.credit ? money(entry.credit) : '—' %></td>
+              <td class="num bal"><%= money(entry.balance) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Totals</td>
+            <td class="num"><%= money(totals.debit) %></td>
+            <td class="num"><%= money(totals.credit) %></td>
+            <td class="num"><%= money(totals.balance) %></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <p class="statement-note">
+      <strong>How to read this statement:</strong> a rent charge adds to the balance and a payment reduces it. Each month is charged at the rent agreed for that month. When the rent changes, later months use the new rent and earlier months keep their rent. Only valid rent ledger payments are included; cancelled payments are excluded. A brought forward line shows old unpaid rent or extra paid from earlier records or earlier rent changes. Balance = rent charged + brought forward − payments received. A positive balance is due to <%= settings.org_name %>. A negative balance is extra money held in the tenant’s favour. Please contact us if anything looks different from your records.
+    </p>
+
+    <% if (settings.payment_instructions) { %>
+      <p class="doc-note"><strong>Payment details:</strong> <%= settings.payment_instructions %></p>
+    <% } %>
+
+    <footer class="statement-foot">
+      <span>Statement generated on <%= formatDate(generatedOn, 'long') %></span>
+      <span><%= settings.org_name %><%= settings.phone ? ' · ' + settings.phone : '' %></span>
+    </footer>
+  </article>
+
+  <script src="/js/print.js?v=<%= assetVersion %>" defer></script>
+</body>
+</html>

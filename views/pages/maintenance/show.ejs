@@ -1,0 +1,91 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/maintenance">Maintenance</a><span class="sep">/</span><span class="current">Issue #<%= record.id %></span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Maintenance · <%= MAINTENANCE_STATUS[record.status] %></p>
+    <h1 class="page-title"><%= record.title %></h1>
+    <p class="page-sub"><%= record.property_name %><%= record.property_city ? ', ' + record.property_city : '' %> · <%= record.unit_label || 'Whole property / common area' %> · reported <%= fmtDate(record.reported_on, 'long') %>.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/maintenance">All maintenance</a>
+    <a class="btn btn-primary" href="/maintenance/<%= record.id %>/edit"><%- icon('edit') %>Update record</a>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <div class="stack col-8">
+    <section class="card">
+      <div class="card-head">
+        <div><h2>Issue details</h2><p>Logged by <%= record.created_by_name %></p></div>
+        <div class="pill-row">
+          <span class="badge badge-<%= badgeTone(record.priority) %>"><%= PRIORITY_LABELS[record.priority] %> priority</span>
+          <span class="badge badge-<%= badgeTone(record.status) %>"><%= MAINTENANCE_STATUS[record.status] %></span>
+        </div>
+      </div>
+      <div class="card-body">
+        <% if (record.description) { %>
+          <p style="font-size: 14px; line-height: 1.65; color: var(--text); white-space: pre-line; margin-bottom: 20px;"><%= record.description %></p>
+        <% } else { %>
+          <p class="page-sub" style="margin-bottom: 20px;">No extra description was added for this issue.</p>
+        <% } %>
+        <div class="detail-grid">
+          <div class="detail-item"><p class="detail-label">Property</p><p class="detail-value"><% if (can('properties.manage')) { %><a href="/properties/<%= record.property_id %>"><%= record.property_name %></a><% } else { %><%= record.property_name %><% } %><span class="sub"><%= record.property_city || 'Location not set' %></span></p></div>
+          <div class="detail-item"><p class="detail-label">Unit</p><p class="detail-value plain"><%= record.unit_label || 'Whole property / common area' %></p></div>
+          <div class="detail-item"><p class="detail-label">Reported on</p><p class="detail-value plain"><%= fmtDate(record.reported_on, 'long') %></p></div>
+          <div class="detail-item"><p class="detail-label">Resolved on</p><p class="detail-value plain"><%= record.resolved_on ? fmtDate(record.resolved_on, 'long') : 'Not resolved yet' %></p></div>
+          <div class="detail-item"><p class="detail-label">Vendor or fundi</p><p class="detail-value plain"><%= record.vendor || 'Not recorded' %></p></div>
+          <div class="detail-item"><p class="detail-label">Cost</p><p class="detail-value"><%= money(record.cost) %><span class="sub"><%= record.status === 'resolved' ? 'Final cost' : 'Estimated or agreed cost' %></span></p></div>
+        </div>
+      </div>
+    </section>
+
+    <% if (record.status === 'resolved' && record.expense_id) { %>
+      <div class="notice notice-success">
+        <%- icon('check') %>
+        <div><strong>Recorded as an expense.</strong> <%= money(record.cost) %> is in the expense list. Changing the cost or reopening updates it.</div>
+      </div>
+    <% } else if (record.status === 'resolved') { %>
+      <div class="notice notice-info">
+        <%- icon('tool') %>
+        <div><strong>Resolved with no cost.</strong> Add a cost if money was spent.</div>
+      </div>
+    <% } else { %>
+      <div class="notice notice-info">
+        <%- icon('tool') %>
+        <div><strong>Still in progress.</strong> Mark it Resolved and add the cost. The expense is added for you.</div>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="stack col-4">
+    <section class="card">
+      <div class="card-head"><div><h2>Record summary</h2><p>Maintenance #<%= record.id %></p></div></div>
+      <div class="card-body">
+        <div class="key-value">
+          <div class="key-row"><span>Status</span><strong><%= MAINTENANCE_STATUS[record.status] %></strong></div>
+          <div class="key-row"><span>Priority</span><strong><%= PRIORITY_LABELS[record.priority] %></strong></div>
+          <div class="key-row"><span>Cost</span><strong><%= money(record.cost) %></strong></div>
+          <div class="key-row"><span>Expense record</span><strong><%= record.expense_id ? 'Yes · #' + record.expense_id : 'None' %></strong></div>
+          <div class="key-row"><span>Logged</span><strong><%= fmtDate(record.created_at) %></strong></div>
+        </div>
+        <div class="stack-sm mt-16">
+          <a class="btn btn-primary btn-block" href="/maintenance/<%= record.id %>/edit"><%- icon('edit') %>Update this record</a>
+          <% if (can('properties.manage')) { %><a class="btn btn-ghost btn-block" href="/properties/<%= record.property_id %>">Open property</a><% } %>
+        </div>
+      </div>
+    </section>
+
+    <% if (can('records.delete')) { %>
+      <section class="card card-pad">
+        <h2 class="section-title" style="margin-bottom: 6px;">Delete this record</h2>
+        <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">Deleting the maintenance record also deletes its linked automatic expense, if one exists. This cannot be undone.</p>
+        <form method="post" action="/maintenance/<%= record.id %>/delete" data-confirm="Delete maintenance “<%= record.title %>”?<%= record.expense_id ? ' The linked expense will also be deleted.' : '' %>" data-submit-once>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash') %>Delete record</button>
+        </form>
+      </section>
+    <% } %>
+  </div>
+</div>

@@ -1,0 +1,90 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/ledger">Rent ledger</a><span class="sep">/</span><span class="current">Record payment</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Rent received</p>
+    <h1 class="page-title">Record a rent payment</h1>
+    <p class="page-sub">Pick the room and enter the money received.</p>
+  </div>
+</div>
+
+<form class="form-card glass-strong" method="post" action="/ledger/payments" data-submit-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Which room paid?</h2>
+      <p>Pick the room from the list.</p>
+    </div>
+    <%- include('../../partials/errors', { errors: errors }) %>
+    <div class="form-grid">
+      <div class="field field-full" data-tour="payment-room">
+        <label for="lease_id">Room and tenant <span class="req">*</span></label>
+        <select id="lease_id" name="lease_id" required aria-invalid="<%= fieldError(errors, 'lease_id') ? 'true' : 'false' %>" aria-describedby="lease_id-error">
+          <option value="">Choose a room</option>
+          <% leases.forEach(function (lease) { %>
+            <option value="<%= lease.id %>" <%- String(values.lease_id) === String(lease.id) ? 'selected' : '' %>><%= lease.property_name %> · Room <%= lease.unit_label %> · <%= lease.tenant_name %> · <%= money(lease.rent_amount) %>/month<%= lease.status === 'ended' ? ' · Ended lease' : '' %></option>
+          <% }); %>
+        </select>
+        <%- include('../../partials/field-error', { errors: errors, field: 'lease_id' }) %>
+      </div>
+      <% if (selectedLease) { %>
+        <div class="field field-full">
+          <div class="notice">
+            <strong>Room <%= selectedLease.unit_label %> · <%= selectedLease.tenant_name %></strong><br>
+            Monthly rent: <%= money(selectedLease.rent_amount) %> · Paid up to: <%= selectedLease.paid_up_to ? monthLabel(selectedLease.paid_up_to) : 'not recorded' %> · Owed: <span class="danger-text"><%= money(Math.max(0, Number(selectedLease.ledger_balance) || 0)) %></span>
+            <span class="cell-sub">Owed = rent due to this month minus payments received.</span>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Payment details</h2>
+      <p>Enter exactly what was received.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field" data-tour="payment-amount">
+        <label for="amount">Amount received <span class="req">*</span></label>
+        <div class="input-suffix">
+          <input id="amount" name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="<%= values.amount %>" required placeholder="0.00" aria-invalid="<%= fieldError(errors, 'amount') ? 'true' : 'false' %>" aria-describedby="amount-error">
+          <span class="suffix"><%= settings.currency %></span>
+        </div>
+        <%- include('../../partials/field-error', { errors: errors, field: 'amount' }) %>
+        <span class="field-hint">Enter the total received for this room.</span>
+      </div>
+      <div class="field">
+        <label for="paid_at">Payment date <span class="req">*</span></label>
+        <input id="paid_at" name="paid_at" type="date" value="<%= values.paid_at %>" max="<%= today %>" required aria-invalid="<%= fieldError(errors, 'paid_at') ? 'true' : 'false' %>" aria-describedby="paid_at-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'paid_at' }) %>
+        <span class="field-hint">The date the money was received. Future dates are not allowed.</span>
+      </div>
+      <div class="field">
+        <label for="method">Payment method <span class="req">*</span></label>
+        <select id="method" name="method" required aria-invalid="<%= fieldError(errors, 'method') ? 'true' : 'false' %>" aria-describedby="method-error">
+          <% PAYMENT_METHODS.forEach(function (method) { %>
+            <option value="<%= method %>" <%- values.method === method ? 'selected' : '' %>><%= METHOD_LABELS[method] %></option>
+          <% }); %>
+        </select>
+        <%- include('../../partials/field-error', { errors: errors, field: 'method' }) %>
+      </div>
+      <div class="field">
+        <label for="reference">Reference <span class="opt">optional</span></label>
+        <input id="reference" name="reference" type="text" value="<%= values.reference %>" maxlength="120" placeholder="e.g. M-Pesa code, bank slip no">
+      </div>
+      <div class="field field-full">
+        <label for="notes">Notes <span class="opt">optional</span></label>
+        <textarea id="notes" name="notes" maxlength="500" rows="2" placeholder="Months covered, or anything to remember."><%= values.notes %></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-actions" data-tour="payment-save">
+    <span class="left">The room balance and “Paid up to” update when you save.</span>
+    <a class="btn btn-ghost" href="/ledger">Cancel</a>
+    <button class="btn btn-primary" type="submit"><%- icon('wallet') %>Save payment</button>
+  </div>
+</form>

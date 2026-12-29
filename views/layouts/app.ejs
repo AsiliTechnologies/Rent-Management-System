@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#063d42">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title><%= pageTitle ? pageTitle + ' · ' : '' %><%= settings.org_name %> · Rent System</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Rent System">
+  <script src="/js/theme.js?v=<%= assetVersion %>"></script>
+  <link rel="stylesheet" href="/css/app.css?v=<%= assetVersion %>">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell" data-current-path="<%= currentPath %>">
+    <div class="sidebar-scrim" data-nav-close></div>
+    <%- include('../partials/sidebar') %>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn btn-secondary btn-icon menu-toggle" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu">
+            <%- icon('menu') %>
+          </button>
+          <div class="topbar-context">
+            <span>Portfolio workspace</span>
+            <strong><%= todayLabel %></strong>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
+<%- icon('sun', 'icon-sun') %><%- icon('moon', 'icon-moon') %>
+          </button>
+          <% if (can('billing.manage')) { %>
+            <a class="btn btn-primary" href="/ledger/payments/new">
+              <%- icon('plus') %><span class="topbar-quick-label">Record payment</span>
+            </a>
+          <% } %>
+          <details class="user-menu">
+            <summary aria-label="Account menu">
+              <span class="avatar" aria-hidden="true"><%= initials(currentUser.name) %></span>
+              <span class="user-menu-copy">
+                <strong><%= currentUser.name %></strong>
+                <span><%= currentRoleLabel %></span>
+              </span>
+              <%- icon('chevron-down', 'chev') %>
+            </summary>
+            <div class="user-menu-panel">
+              <div class="user-menu-head">
+                <strong><%= currentUser.name %></strong>
+                <span><%= currentUser.email %></span>
+              </div>
+              <a class="menu-link" href="/account"><%- icon('user') %>My account</a>
+              <% if (tourKey) { %>
+                <button class="menu-button" type="button" data-tour-replay><%- icon('help') %>Page guide</button>
+              <% } %>
+              <% if (can('settings.manage')) { %><a class="menu-link" href="/settings"><%- icon('settings') %>Settings</a><% } %>
+              <% if (can('team.manage')) { %><a class="menu-link" href="/team"><%- icon('team') %>Team</a><% } %>
+              <% if (can('settings.manage')) { %><a class="menu-link" href="/activity"><%- icon('history') %>Activity log</a><% } %>
+              <div class="menu-divider"></div>
+              <form method="post" action="/logout">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="menu-button danger" type="submit"><%- icon('logout') %>Sign out</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main id="main" class="page" tabindex="-1">
+        <div class="offline-banner" data-offline-banner role="status" hidden>
+          <%- icon('alert') %>
+          <div><strong>You are offline.</strong> Saved pages still show. Saving and changing records is off until the connection returns.</div>
+        </div>
+        <% if (isDemo) { %>
+        <div class="notice demo-banner" role="status">
+          <%- icon('shield') %>
+          <div><strong>Demo mode.</strong> You are viewing sample data only. Changes here do not touch real records.</div>
+        </div>
+        <% } %>
+        <%- include('../partials/flash') %>
+        <%- body %>
+      </main>
+    </div>
+  </div>
+  <%- include('../partials/tour') %>
+  <% if (can('billing.manage')) { %>
+  <div class="mobile-action-bar no-print">
+    <a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a>
+    <% if (can('tenants.manage') || can('reports.view')) { %><a class="btn btn-secondary" href="/tenants"><%- icon('users') %>Tenants</a><% } %>
+  </div>
+  <% } %>
+  <script src="/js/tour.js?v=<%= assetVersion %>" defer></script>
+  <script src="/js/app.js?v=<%= assetVersion %>" defer></script>
+</body>
+</html>

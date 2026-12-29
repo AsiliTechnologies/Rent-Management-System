@@ -1,0 +1,101 @@
+<%
+  const labelForKey = {};
+  permissionLabels.forEach(function (item) { labelForKey[item.key] = item.label; });
+%>
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Administration · Team and roles</p>
+    <h1 class="page-title">Team</h1>
+    <p class="page-sub">Give each person their own sign-in. Choose who is an admin or a manager, and tick what each manager can do. An admin oversees the whole system. You can have more than one admin.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/team/new"><%- icon('plus') %>Add team member</a>
+  </div>
+</div>
+
+<% if (isDemo) { %>
+<div class="notice notice-info" style="margin-bottom: 18px;">
+  <%- icon('shield') %>
+  <div><strong>Demo mode.</strong> Team changes are locked here so every visitor can explore the demo with the same accounts.</div>
+</div>
+<% } %>
+
+<div class="notice notice-info" style="margin-bottom: 18px;">
+  <%- icon('shield') %>
+  <% if (isOwner) { %>
+    <div><strong>How access works.</strong> Admins can do everything, including settings, team and deleting records. Managers do only what you tick on their profile. You can change a role or the ticked tasks at any time. To block access, untick “Active”. The system always keeps at least one active admin. <strong>Only an admin can give the Admin role or change an admin account.</strong></div>
+  <% } else { %>
+    <div><strong>How access works.</strong> You can add managers and change the tasks you already have. You can only give tasks you have. You cannot change your own role or tasks, and you cannot deactivate your own account. <strong>Only an admin can give the Admin role or change an admin account.</strong></div>
+  <% } %>
+</div>
+
+<div class="card">
+  <ul class="tenant-quick-list" aria-label="Team members">
+    <% users.forEach(function (user) { %>
+      <li>
+        <a class="tenant-quick-row" href="/team/<%= user.id %>/edit" aria-label="Edit <%= user.name %>">
+          <span class="tenant-quick-dot <%= Number(user.is_active) ? 'cleared' : 'behind' %>" aria-hidden="true"></span>
+          <span class="tenant-quick-main">
+            <span class="tenant-quick-name"><%= user.name %><% if (user.id === currentUser.id) { %> (You)<% } %></span>
+            <span class="tenant-quick-sub"><%= user.role_label %> · <%= Number(user.is_active) ? 'Active' : 'Inactive' %></span>
+          </span>
+          <span class="tenant-quick-eye" aria-hidden="true"><%- icon('edit') %></span>
+        </a>
+      </li>
+    <% }); %>
+  </ul>
+  <div class="table-wrap quick-source">
+    <table class="data-table table-stack">
+      <thead>
+        <tr>
+          <th scope="col">Team member</th>
+          <th scope="col">Role</th>
+          <th scope="col">Can do</th>
+          <th scope="col">Status</th>
+          <th scope="col">Last sign-in</th>
+          <th scope="col" class="actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach(function (user) { %>
+          <tr class="<%= Number(user.is_active) ? '' : 'row-muted' %>">
+            <td data-label="Team member">
+              <div class="tenant-cell">
+                <span class="tenant-avatar" aria-hidden="true"><%= initials(user.name) %></span>
+                <div>
+                  <span class="cell-main"><%= user.name %><% if (user.id === currentUser.id) { %> <span class="badge badge-neutral">You</span><% } %></span>
+                  <span class="cell-sub"><%= user.email %></span>
+                </div>
+              </div>
+            </td>
+            <td data-label="Role"><span class="badge <%= user.role === 'owner' ? 'badge-info' : 'badge-neutral' %>"><%= user.role_label %></span></td>
+            <td data-label="Can do">
+              <% if (user.role === 'owner') { %>
+                <span class="cell-main">All access</span>
+              <% } else if (user.capabilities.length === 0) { %>
+                <span class="cell-sub">Sign-in only (no pages yet)</span>
+              <% } else { %>
+                <span class="cell-sub" style="font-size: 12px;"><%= user.capabilities.map(function (key) { return labelForKey[key] || key; }).join(' · ') %></span>
+                <% if (user.capabilities.length < permissionTotal) { %><span class="cell-sub"><%= user.capabilities.length %> of <%= permissionTotal %> tasks</span><% } %>
+              <% } %>
+            </td>
+            <td data-label="Status">
+              <% if (Number(user.is_active)) { %><span class="badge badge-success">Active</span>
+              <% } else { %><span class="badge badge-danger">Inactive</span><% } %>
+            </td>
+            <td data-label="Last sign-in"><%= user.last_login_at ? fmtDateTime(user.last_login_at) : 'Never signed in' %></td>
+            <td data-label="" class="actions">
+              <div class="row-actions">
+                <% if (user.role === 'owner' && !isOwner) { %>
+                  <span class="cell-sub">Only an admin can change this account</span>
+                <% } else { %>
+                  <a class="btn btn-secondary btn-sm" href="/team/<%= user.id %>/edit">Edit role / access</a>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>

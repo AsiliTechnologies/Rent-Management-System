@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= report.title %> · <%= settings.org_name %></title>
+  <link rel="stylesheet" href="/css/print.css?v=<%= assetVersion %>">
+</head>
+<body class="print-body">
+  <div class="print-toolbar no-print">
+    <div class="print-toolbar-left">
+      <a class="toolbar-link" href="/reports">← Reports</a>
+      <a class="toolbar-link" href="/ledger">Rent ledger</a>
+    </div>
+    <div class="print-toolbar-right">
+      <span class="toolbar-note">A4 · choose “Save as PDF” in the print dialog to download.</span>
+      <a class="toolbar-link" href="/ledger/reports/<%= report.id %>/export">Export CSV</a>
+      <% if (isOwner) { %><a class="toolbar-link" href="/ledger/reports/<%= report.id %>/edit">Edit report</a><% } %>
+      <button class="tool-btn" type="button" data-print>Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <article class="doc statement-doc" aria-label="Rent report <%= report.title %>">
+    <header class="doc-head">
+      <div class="doc-org">
+        <div class="doc-logo" aria-hidden="true"><%= settings.org_name.trim().charAt(0).toUpperCase() %></div>
+        <div>
+          <h1><%= settings.org_name %></h1>
+          <% const orgAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', '); %>
+          <% if (orgAddress) { %><p><%= orgAddress %></p><% } %>
+          <% const orgContact = [settings.phone, settings.email].filter(Boolean).join(' · '); %>
+          <% if (orgContact) { %><p><%= orgContact %></p><% } %>
+        </div>
+      </div>
+      <div class="doc-title">
+        <span>Rent report</span>
+        <strong><%= report.period_label %></strong>
+        <p><%= report.title %></p>
+      </div>
+    </header>
+
+    <section class="statement-meta report-meta">
+      <div>
+        <span>Period</span>
+        <strong><%= report.period_start ? formatDate(report.period_start, 'long') : '—' %> – <%= report.period_end ? formatDate(report.period_end, 'long') : '—' %></strong>
+      </div>
+    </section>
+
+    <% if (report.notes || report.source_file) { %>
+      <details class="report-notes no-print">
+        <summary><%= report.notes && report.source_file ? 'Report note and source' : (report.notes ? 'Report note' : 'Source file') %></summary>
+        <div class="report-notes-body">
+          <% if (report.notes) { %><p><strong>Note:</strong> <%= report.notes %></p><% } %>
+          <% if (report.source_file) { %><p><strong>Source:</strong> <%= report.source_file %></p><% } %>
+        </div>
+      </details>
+    <% } %>
+
+    <% groups.forEach(function (group) { %>
+      <section class="report-group">
+        <div class="report-group-head">
+          <h2><%= group.name %></h2>
+          <span><%= group.leases.length %> tenant<%= group.leases.length === 1 ? '' : 's' %> · <%= formatMoney(group.total, settings.currency) %></span>
+        </div>
+        <div class="statement-table-wrap">
+          <table class="statement-table report-table">
+            <colgroup>
+              <col class="col-tenant">
+              <col class="col-paid">
+              <col class="col-up-to">
+              <col class="col-dept">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Tenant / room</th>
+                <th scope="col" class="num">Paid in this report</th>
+                <th scope="col">Paid up to</th>
+                <th scope="col" class="num">Owed</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% group.leases.forEach(function (lease) { %>
+                <tr>
+                  <td>
+                    <span class="rep-main"><%= lease.name %></span>
+                    <span class="rep-sub">Room <%= lease.unit_label %><%= lease.phone ? ' · ' + lease.phone : '' %></span>
+                  </td>
+                  <td class="num">
+                    <% if (lease.payments.length) { %>
+                      <span class="rep-amount"><%= formatMoney(lease.total, settings.currency) %></span>
+                      <span class="rep-sub"><%= lease.payments.length %> payment<%= lease.payments.length === 1 ? '' : 's' %>: <%= lease.payments.map(function (p) { return formatDate(p.paid_on, 'short'); }).join(', ') %></span>
+                    <% } else { %>
+                      <span class="rep-none">—</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (lease.paid_up_to) { %><%= monthLabel(lease.paid_up_to, 'short') %><% } else { %>—<% } %>
+                    <% if (lease.has_lease && !lease.active) { %><span class="rep-sub">Lease ended</span><% } %>
+                  </td>
+                  <td class="num">
+                    <% if (lease.balance === null) { %>—
+                    <% } else if (lease.balance > 0) { %><strong class="dept-due"><%= formatMoney(lease.balance, settings.currency) %></strong>
+                    <% } else if (lease.balance < 0) { %><span class="dept-credit">Extra paid <%= formatMoney(Math.abs(lease.balance), settings.currency) %></span>
+                    <% } else { %><span class="dept-ok">Paid</span><% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td><strong>Subtotal · <%= group.name %></strong></td>
+                <td class="num"><strong><%= formatMoney(group.total, settings.currency) %></strong></td>
+                <td></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    <% }); %>
+
+    <section class="report-summary" aria-label="Report totals">
+      <h2>Report totals</h2>
+      <dl class="report-summary-list">
+        <div>
+          <dt>Total rent collected (listed payments)</dt>
+          <dd><%= formatMoney(linkedTotal, settings.currency) %></dd>
+        </div>
+        <div>
+          <dt><%= report.rate_percent %>% commission on listed payments</dt>
+          <dd><%= formatMoney(linkedTotal * (report.rate_percent / 100), settings.currency) %></dd>
+        </div>
+      </dl>
+    </section>
+
+    <footer class="report-foot">
+      <p>Generated on <%= formatDate(generatedOn, 'long') %> · <%= settings.org_name %> · Rent System</p>
+    </footer>
+  </article>
+
+  <script src="/js/print.js?v=<%= assetVersion %>" defer></script>
+</body>
+</html>

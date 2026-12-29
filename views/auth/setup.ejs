@@ -1,0 +1,63 @@
+<div class="auth-card">
+  <h2>Set up your portfolio</h2>
+  <p class="auth-lead">Create the admin account and name your workspace. This takes about a minute and you can change everything later in Settings.</p>
+
+  <%- include('../partials/errors') %>
+
+  <form class="auth-form" method="post" action="/setup" data-submit-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="auth-grid-2">
+      <div class="field field-full">
+        <label for="full_name">Your full name <span class="req">*</span></label>
+        <input id="full_name" name="full_name" type="text" value="<%= form.full_name || '' %>" autocomplete="name" maxlength="120" required autofocus placeholder="e.g. Amina Mwangi" aria-invalid="<%= fieldError(errors, 'full_name') ? 'true' : 'false' %>" aria-describedby="full_name-error">
+        <%- include('../partials/field-error', { errors: errors, field: 'full_name' }) %>
+      </div>
+      <div class="field field-full">
+        <label for="email">Email address <span class="req">*</span></label>
+        <input id="email" name="email" type="email" value="<%= form.email || '' %>" autocomplete="email" inputmode="email" maxlength="160" required placeholder="you@example.com" aria-invalid="<%= fieldError(errors, 'email') ? 'true' : 'false' %>" aria-describedby="email-error">
+        <%- include('../partials/field-error', { errors: errors, field: 'email' }) %>
+        <span class="field-hint">Use this email to sign in. It is not shown publicly.</span>
+      </div>
+      <div class="field field-full">
+        <label for="org_name">Portfolio or business name <span class="req">*</span></label>
+        <input id="org_name" name="org_name" type="text" value="<%= form.org_name || '' %>" maxlength="160" required placeholder="e.g. Mwangi Family Rentals" aria-invalid="<%= fieldError(errors, 'org_name') ? 'true' : 'false' %>" aria-describedby="org_name-error">
+        <%- include('../partials/field-error', { errors: errors, field: 'org_name' }) %>
+        <span class="field-hint">This name appears on invoices, receipts and statements.</span>
+      </div>
+      <div class="field">
+        <label for="currency">Currency <span class="req">*</span></label>
+        <select id="currency" name="currency" required aria-invalid="<%= fieldError(errors, 'currency') ? 'true' : 'false' %>" aria-describedby="currency-error">
+          <% currencies.forEach(function (code) { %>
+            <option value="<%= code %>" <%- form.currency === code ? 'selected' : '' %>><%= code %></option>
+          <% }); %>
+        </select>
+        <%- include('../partials/field-error', { errors: errors, field: 'currency' }) %>
+      </div>
+      <div class="field">
+        <label for="timezone">Time zone <span class="req">*</span></label>
+        <select id="timezone" name="timezone" required aria-invalid="<%= fieldError(errors, 'timezone') ? 'true' : 'false' %>" aria-describedby="timezone-error">
+          <% timezones.forEach(function (zone) { %>
+            <option value="<%= zone %>" <%- form.timezone === zone ? 'selected' : '' %>><%= zone.replace(/_/g, ' ') %></option>
+          <% }); %>
+        </select>
+        <%- include('../partials/field-error', { errors: errors, field: 'timezone' }) %>
+        <span class="field-hint">Used for due dates and “today”.</span>
+      </div>
+      <div class="field">
+        <label for="password">Password <span class="req">*</span></label>
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters" aria-invalid="<%= fieldError(errors, 'password') ? 'true' : 'false' %>" aria-describedby="password-error">
+        <%- include('../partials/field-error', { errors: errors, field: 'password' }) %>
+      </div>
+      <div class="field">
+        <label for="confirm_password">Confirm password <span class="req">*</span></label>
+        <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required placeholder="Repeat the password" aria-invalid="<%= fieldError(errors, 'confirm_password') ? 'true' : 'false' %>" aria-describedby="confirm_password-error">
+        <%- include('../partials/field-error', { errors: errors, field: 'confirm_password' }) %>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block auth-submit" type="submit">Create my portfolio <%- icon('arrow-right') %></button>
+  </form>
+
+  <div class="auth-meta">
+    <span>You can add managers, houses, units and tenants after signing in.</span>
+  </div>
+</div>

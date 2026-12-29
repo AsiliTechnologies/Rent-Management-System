@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt <%= payment.receipt_no || ('#' + payment.id) %> · <%= settings.org_name %></title>
+  <link rel="stylesheet" href="/css/print.css?v=<%= assetVersion %>">
+</head>
+<body class="print-body">
+  <div class="print-toolbar no-print">
+    <div class="print-toolbar-left">
+      <a class="toolbar-link" href="#" data-back data-fallback="/tenants/<%= payment.tenant_id %>">← Back</a>
+      <a class="toolbar-link" href="/tenants/<%= payment.tenant_id %>">Room <%= payment.unit_label %></a>
+      <a class="toolbar-link" href="/tenants">Tenants</a>
+    </div>
+    <div class="print-toolbar-right">
+      <span class="toolbar-note">A4 · choose “Save as PDF” in the print dialog to download.</span>
+      <button class="tool-btn" type="button" data-print>Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <% if (receipt.created) { %>
+    <div class="print-success no-print" role="status">Payment recorded. Receipt <%= payment.receipt_no || ('#' + payment.id) %> is ready to print or save as PDF.</div>
+  <% } %>
+
+  <article class="doc receipt-doc <%= receipt.isVoid ? 'is-void' : '' %>" aria-label="Rent payment receipt <%= payment.receipt_no || ('#' + payment.id) %>">
+    <% if (receipt.isVoid) { %><div class="void-stamp" aria-label="Cancelled receipt">CANCELLED</div><% } %>
+
+    <header class="doc-head">
+      <div class="doc-org">
+        <div class="doc-logo" aria-hidden="true"><%= settings.org_name.trim().charAt(0).toUpperCase() %></div>
+        <div>
+          <h1><%= settings.org_name %></h1>
+          <% const orgAddress = [settings.address, settings.city, settings.country].filter(Boolean).join(', '); %>
+          <% if (orgAddress) { %><p><%= orgAddress %></p><% } %>
+          <% const orgContact = [settings.phone, settings.email].filter(Boolean).join(' · '); %>
+          <% if (orgContact) { %><p><%= orgContact %></p><% } %>
+        </div>
+      </div>
+      <div class="doc-title">
+        <span><%= receipt.isVoid ? 'Cancelled rent receipt' : 'Official rent receipt' %></span>
+        <strong><%= payment.receipt_no || ('RR-' + payment.id) %></strong>
+        <p>Receipt date: <%= formatDate(payment.paid_on, 'long') %></p>
+      </div>
+    </header>
+
+    <section class="receipt-hero">
+      <div>
+        <span class="label">Received with thanks from</span>
+        <strong><%= payment.tenant_name %></strong>
+        <% if (payment.tenant_phone || payment.tenant_email) { %><p><%= [payment.tenant_phone, payment.tenant_email].filter(Boolean).join(' · ') %></p><% } %>
+      </div>
+      <div class="receipt-amount">
+        <span class="label">Amount received</span>
+        <strong><%= formatMoney(payment.amount, settings.currency) %></strong>
+      </div>
+    </section>
+
+    <p class="words"><span>Amount in words</span> <%= receipt.amountWords %>.</p>
+
+    <div class="doc-table-wrap">
+      <table class="doc-table">
+        <tbody>
+          <tr>
+            <th scope="row">Being payment for</th>
+            <td>Rent for room <%= payment.unit_label %><%= payment.report_period ? ' — report ' + payment.report_period : '' %></td>
+          </tr>
+          <tr>
+            <th scope="row">Property and unit</th>
+            <td><%= payment.property_name %> · <%= payment.unit_label %><%= payment.property_city ? ' · ' + payment.property_city : '' %></td>
+          </tr>
+          <tr>
+            <th scope="row">Payment method</th>
+            <td><%= METHOD_LABELS[payment.method] || payment.method %><%= payment.reference ? ' · Reference: ' + payment.reference : '' %></td>
+          </tr>
+          <% if (payment.notes) { %>
+            <tr>
+              <th scope="row">Note</th>
+              <td><%= payment.notes %></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+      <svg class="verified-stamp" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-label="Verified paid receipt" role="img">
+        <defs>
+          <path id="vs-top" d="M 22,50 A 28,28 0 0,1 78,50" />
+          <path id="vs-bottom" d="M 78,50 A 28,28 0 0,1 22,50" />
+        </defs>
+        <circle cx="50" cy="50" r="47" fill="rgba(255,255,255,0.92)" stroke="#176a47" stroke-width="4" />
+        <circle cx="50" cy="50" r="40" fill="none" stroke="#176a47" stroke-width="1" stroke-dasharray="3 3" opacity="0.5" />
+        <text font-size="11" font-weight="800" fill="#176a47" letter-spacing="2">
+          <textPath href="#vs-top" startOffset="50%" text-anchor="middle">VERIFIED</textPath>
+        </text>
+        <text font-size="11" font-weight="800" fill="#176a47" letter-spacing="2">
+          <textPath href="#vs-bottom" startOffset="50%" text-anchor="middle">PAID</textPath>
+        </text>
+        <text x="25" y="50" dominant-baseline="central" font-size="10" font-weight="800" fill="#176a47" opacity="0.7" text-anchor="middle" font-family="sans-serif">★</text>
+        <text x="75" y="50" dominant-baseline="central" font-size="10" font-weight="800" fill="#176a47" opacity="0.7" text-anchor="middle" font-family="sans-serif">★</text>
+        <path d="M 36,52 L 46,62 L 66,40" fill="none" stroke="#176a47" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+
+    <section class="invoice-box">
+      <h2>Current room position</h2>
+      <p class="invoice-note">These values show the room today, after all recorded payments and cancellations.</p>
+      <div class="invoice-grid">
+        <div><span>Monthly rent</span><strong><%= formatMoney(lease.rent_amount, settings.currency) %></strong></div>
+        <div><span>Paid up to</span><strong><%= lease.paid_up_to ? monthLabel(lease.paid_up_to) : 'Not recorded' %></strong></div>
+        <div><span><%= lease.ledger_balance < 0 ? 'Extra paid' : (lease.ledger_balance > 0 ? 'Unpaid rent left' : 'Owed') %></span><strong><%= formatMoney(Math.abs(lease.ledger_balance || 0), settings.currency) %></strong></div>
+      </div>
+    </section>
+
+    <% if (receipt.isVoid) { %>
+      <div class="void-note">
+        <strong>This receipt was cancelled on <%= formatDate(payment.voided_date, 'long') %> by <%= payment.voided_by_name || 'an admin' %>.</strong><br>
+        Reason: <%= payment.void_reason %>. This receipt is not valid proof of payment. The amount is no longer counted as paid, and the room position was reversed.
+      </div>
+    <% } %>
+
+    <% if (settings.payment_instructions) { %>
+      <p class="doc-note"><strong>Payment details:</strong> <%= settings.payment_instructions %></p>
+    <% } %>
+
+    <footer class="doc-foot" style="grid-template-columns: 1fr;">
+      <div><span>Date issued</span><strong><%= formatDate(payment.paid_on, 'long') %></strong></div>
+    </footer>
+
+    <p class="doc-thanks"><%= settings.receipt_note || 'Thank you for your payment.' %></p>
+  </article>
+
+  <script src="/js/print.js?v=<%= assetVersion %>" defer></script>
+</body>
+</html>

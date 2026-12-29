@@ -1,0 +1,83 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Rent ledger</p>
+    <h1 class="page-title"><%= month ? 'Rent payments · ' + monthLabel(month) : 'Rent payments' %></h1>
+    <p class="page-sub"><%= month ? 'Money received this month. Cancelled payments are hidden.' : 'All rent payments. Cancelled payments are hidden.' %></p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/ledger"><%- icon('wallet') %>Rent ledger</a>
+    <button class="btn btn-secondary" type="button" data-print><%- icon('printer') %>Print</button>
+    <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="/ledger/payments">
+  <div class="filter-field narrow">
+    <label for="month">Month</label>
+    <input id="month" name="month" type="month" value="<%= monthParam %>">
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Show</button>
+    <% if (month) { %><a class="btn btn-ghost" href="/ledger/payments">All payments</a><% } %>
+  </div>
+  <p class="filter-summary"><strong><%= payments.length %></strong> payment<%= payments.length === 1 ? '' : 's' %> · <strong><%= money(total) %></strong></p>
+</form>
+
+<div class="card">
+  <% if (payments.length === 0) { %>
+    <div class="empty">
+      <span class="empty-icon"><%- icon('wallet') %></span>
+      <h2 class="empty-title"><%= month ? 'No payments in this month' : 'No payments yet' %></h2>
+      <p class="empty-text"><%= month ? 'No rent payment was recorded in this month. Try another month, or see all payments.' : 'Record the first rent payment to see it here.' %></p>
+      <% if (month) { %><a class="btn btn-secondary" href="/ledger/payments">Show all payments</a><% } %>
+      <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+    </div>
+  <% } else { %>
+    <ul class="tenant-quick-list" aria-label="Tenants who paid rent">
+      <% payments.forEach(function (payment) { %>
+        <li>
+          <a class="tenant-quick-row" href="/ledger/payments/<%= payment.id %>/receipt" aria-label="View receipt for <%= payment.tenant_name %>">
+            <span class="tenant-quick-dot cleared" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= payment.tenant_name %></span>
+              <span class="tenant-quick-sub">Room <%= payment.unit_label %> · <%= money(payment.amount) %></span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <div class="table-wrap quick-source">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Receipt</th>
+            <th scope="col">Tenant</th>
+            <th scope="col">Room</th>
+            <th scope="col">Property</th>
+            <th scope="col">Method</th>
+            <th scope="col" class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% payments.forEach(function (payment) { %>
+            <tr>
+              <td data-label="Date"><span class="nowrap"><%= fmtDate(payment.paid_on) %></span></td>
+              <td data-label="Receipt"><a class="table-link cell-main" href="/ledger/payments/<%= payment.id %>/receipt"><%= payment.receipt_no || ('#' + payment.id) %></a></td>
+              <td data-label="Tenant"><a class="table-link" href="/tenants/<%= payment.tenant_id %>"><%= payment.tenant_name %></a></td>
+              <td data-label="Room"><a class="table-link" href="/tenants/<%= payment.tenant_id %>"><%= payment.unit_label %></a></td>
+              <td data-label="Property"><%= payment.property_name %></td>
+              <td data-label="Method"><%= METHOD_LABELS[payment.method] || payment.method %></td>
+              <td data-label="Amount" class="num"><strong class="kpi-clear"><%= money(payment.amount) %></strong></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot quick-source">
+      <span><%= payments.length %> payment<%= payments.length === 1 ? '' : 's' %></span>
+      <span>Total = sum of listed payments: <strong><%= money(total) %></strong></span>
+    </div>
+  <% } %>
+</div>

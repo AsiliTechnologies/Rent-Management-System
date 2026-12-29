@@ -1,0 +1,100 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/tenants">Tenants</a><span class="sep">/</span>
+  <% if (mode === 'edit') { %><a href="/tenants/<%= tenantId %>"><%= tenant.full_name %></a><span class="sep">/</span><span class="current">Edit</span><% } else { %><span class="current">Add tenant</span><% } %>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><%= mode === 'edit' ? 'Tenant details' : 'New tenant' %></p>
+    <h1 class="page-title"><%= mode === 'edit' ? 'Edit tenant' : 'Add a tenant' %></h1>
+    <p class="page-sub">Keep the contact details you would need on moving day or when a rent reminder is due.</p>
+  </div>
+</div>
+
+<form class="form-card glass-strong" method="post" action="<%= mode === 'edit' ? '/tenants/' + tenantId : '/tenants' %>" data-submit-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Personal details</h2>
+      <p>Only the full name is required.</p>
+    </div>
+    <%- include('../../partials/errors', { errors: errors }) %>
+    <div class="form-grid">
+      <div class="field field-full">
+        <label for="full_name">Full name <span class="req">*</span></label>
+        <input id="full_name" name="full_name" type="text" value="<%= tenant.full_name %>" maxlength="160" required autofocus autocomplete="off" placeholder="e.g. Neema Joseph" aria-invalid="<%= fieldError(errors, 'full_name') ? 'true' : 'false' %>" aria-describedby="full_name-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'full_name' }) %>
+      </div>
+      <div class="field">
+        <label for="phone">Phone number <span class="opt">optional</span></label>
+        <input id="phone" name="phone" type="tel" value="<%= tenant.phone %>" maxlength="40" autocomplete="off" placeholder="e.g. +255 712 345 678">
+      </div>
+      <div class="field">
+        <label for="email">Email address <span class="opt">optional</span></label>
+        <input id="email" name="email" type="email" value="<%= tenant.email %>" maxlength="160" autocomplete="off" placeholder="e.g. neema@example.com" aria-invalid="<%= fieldError(errors, 'email') ? 'true' : 'false' %>" aria-describedby="email-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'email' }) %>
+      </div>
+      <div class="field">
+        <label for="national_id">National ID or passport number <span class="opt">optional</span></label>
+        <input id="national_id" name="national_id" type="text" value="<%= tenant.national_id %>" maxlength="60" autocomplete="off" placeholder="For your records">
+      </div>
+    </div>
+  </div>
+
+  <% if (mode === 'edit') { %>
+    <div class="form-section">
+      <div class="form-section-head">
+        <h2>Room</h2>
+        <p>Updates the room record too.</p>
+      </div>
+      <% if (room) { %>
+        <div class="form-grid">
+          <div class="field">
+            <label for="room_type">Room type for <%= room.label %> · <%= room.property_name %></label>
+            <select id="room_type" name="room_type">
+              <% roomTypes.forEach(function (type) { %>
+                <option value="<%= type %>" <%- tenant.room_type === type ? 'selected' : '' %>><%= type %></option>
+              <% }); %>
+            </select>
+            <span class="field-hint">For example single self-contained, double self-contained or family room. Shows in the tenants list and the rent ledger.</span>
+          </div>
+        </div>
+      <% } else { %>
+        <p class="page-sub" style="font-size: 13px;">This tenant is not in a room now. To set a room type, start a lease for the room first.</p>
+      <% } %>
+    </div>
+  <% } %>
+
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Emergency contact</h2>
+      <p>Someone to call if the tenant cannot be reached.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="emergency_name">Contact name <span class="opt">optional</span></label>
+        <input id="emergency_name" name="emergency_name" type="text" value="<%= tenant.emergency_name %>" maxlength="160" autocomplete="off" placeholder="e.g. Joseph Mwita">
+      </div>
+      <div class="field">
+        <label for="emergency_phone">Contact phone <span class="opt">optional</span></label>
+        <input id="emergency_phone" name="emergency_phone" type="tel" value="<%= tenant.emergency_phone %>" maxlength="40" autocomplete="off" placeholder="e.g. +255 754 000 111">
+      </div>
+    </div>
+  </div>
+
+  <details class="form-section note-fold">
+    <summary class="form-section-head">
+      <h2>Private notes</h2>
+      <p>Anything your team should know.</p>
+    </summary>
+    <div class="field">
+      <label for="notes">Notes <span class="opt">optional</span></label>
+      <textarea id="notes" name="notes" maxlength="2000" rows="4"><%= tenant.notes %></textarea>
+    </div>
+  </details>
+
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="<%= mode === 'edit' ? '/tenants/' + tenantId : '/tenants' %>">Cancel</a>
+    <button class="btn btn-primary" type="submit"><%= mode === 'edit' ? 'Save changes' : 'Add tenant' %> <%- icon('arrow-right') %></button>
+  </div>
+</form>

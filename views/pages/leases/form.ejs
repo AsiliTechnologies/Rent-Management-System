@@ -1,0 +1,135 @@
+<% const backHref = lease.tenant_id ? '/tenants/' + lease.tenant_id : '/tenants'; %>
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/tenants">Tenants</a><span class="sep">/</span>
+  <% if (mode === 'edit') { %><a href="<%= backHref %>">Tenant</a><span class="sep">/</span><span class="current">Edit lease</span><% } else { %><span class="current">Start lease</span><% } %>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><%= mode === 'edit' ? 'Lease terms' : 'New tenancy' %></p>
+    <h1 class="page-title"><%= mode === 'edit' ? 'Edit lease' : 'Start a lease' %></h1>
+    <p class="page-sub">Link a tenant to a free room, with rent and deposit.</p>
+  </div>
+</div>
+
+<% if (mode === 'create' && (tenants.length === 0 || units.length === 0)) { %>
+  <div class="card card-pad">
+    <div class="notice notice-warning">
+      <%- icon('alert') %>
+      <div>
+        <strong>You need a tenant and a vacant unit before you can start a lease.</strong>
+        <p style="margin-top: 6px;">
+          <% if (tenants.length === 0) { %>There are no tenants yet. <a href="/tenants/new">Add a tenant</a> first. <% } %>
+          <% if (units.length === 0) { %>There are no vacant units. <% if (can('properties.manage')) { %><a href="/properties">Add a property and its units</a>, or end a lease to free a unit. <% } else { %>End a lease to free a unit, or ask an admin for property access. <% } %><% } %>
+        </p>
+      </div>
+    </div>
+    <div class="btn-group mt-16">
+      <a class="btn btn-primary" href="/tenants/new"><%- icon('plus') %>Add tenant</a>
+      <% if (can('properties.manage')) { %><a class="btn btn-secondary" href="/properties">Go to properties</a><% } %>
+      <a class="btn btn-ghost" href="<%= backHref %>">Back to tenants</a>
+    </div>
+  </div>
+<% } else { %>
+  <% if (mode === 'edit' && invoicesCount > 0) { %>
+    <div class="notice notice-info" style="margin-bottom: 16px;">
+      <%- icon('shield') %>
+      <div><strong>Tenant and unit are locked.</strong> This lease already has rent payments, so those two fields cannot change. You can still update the rent, dates, billing day, deposit and notes.</div>
+    </div>
+  <% } %>
+
+  <form id="lease-form" data-mode="<%= mode %>" class="form-card glass-strong" method="post" action="<%= mode === 'edit' ? '/leases/' + leaseId : '/leases' %>" data-submit-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (mode === 'edit' && invoicesCount > 0) { %>
+      <input type="hidden" name="tenant_id" value="<%= lease.tenant_id %>">
+      <input type="hidden" name="unit_id" value="<%= lease.unit_id %>">
+    <% } %>
+    <div class="form-section" data-tour="lease-who">
+      <div class="form-section-head">
+        <h2>Who and where</h2>
+        <p>Only vacant rooms are shown.</p>
+      </div>
+      <%- include('../../partials/errors', { errors: errors }) %>
+      <div class="form-grid">
+        <div class="field">
+          <label for="tenant_id">Tenant <span class="req">*</span></label>
+          <select id="tenant_id" name="tenant_id" required <%- mode === 'edit' && invoicesCount > 0 ? 'disabled' : '' %> aria-invalid="<%= fieldError(errors, 'tenant_id') ? 'true' : 'false' %>" aria-describedby="tenant_id-error">
+            <option value="">Choose a tenant</option>
+            <% tenants.forEach(function (tenant) { %>
+              <option value="<%= tenant.id %>" <%- String(lease.tenant_id) === String(tenant.id) ? 'selected' : '' %>><%= tenant.full_name %><%= tenant.phone ? ' · ' + tenant.phone : '' %></option>
+            <% }); %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'tenant_id' }) %>
+          <% if (mode === 'edit' && invoicesCount > 0) { %><span class="field-hint">Locked because rent payments exist for this lease.</span><% } %>
+        </div>
+        <div class="field">
+          <label for="unit_id">Unit <span class="req">*</span></label>
+          <select id="unit_id" name="unit_id" required <%- mode === 'edit' && invoicesCount > 0 ? 'disabled' : '' %> aria-invalid="<%= fieldError(errors, 'unit_id') ? 'true' : 'false' %>" aria-describedby="unit_id-error">
+            <option value="">Choose a vacant unit</option>
+            <% units.forEach(function (unit) { %>
+              <option value="<%= unit.id %>" data-rent="<%= amountInput(unit.rent_amount) %>" <%- String(lease.unit_id) === String(unit.id) ? 'selected' : '' %>><%= unit.property_name %> · <%= unit.label %><%= unit.unit_type ? ' (' + unit.unit_type + ')' : '' %></option>
+            <% }); %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'unit_id' }) %>
+          <% if (mode === 'edit' && invoicesCount > 0) { %><span class="field-hint">Locked because rent payments exist for this lease.</span><% } else { %><span class="field-hint">Choosing a unit fills the expected rent below. You can change it.</span><% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section" data-tour="lease-rent">
+      <div class="form-section-head">
+        <h2>Term and rent</h2>
+        <p>Full months bill at the lease rent. Part months need a manual invoice.</p>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="start_date">Lease start date <span class="req">*</span></label>
+          <input id="start_date" name="start_date" type="date" value="<%= lease.start_date %>" required aria-invalid="<%= fieldError(errors, 'start_date') ? 'true' : 'false' %>" aria-describedby="start_date-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'start_date' }) %>
+        </div>
+        <div class="field">
+          <label for="end_date">Lease end date <span class="opt">optional</span></label>
+          <input id="end_date" name="end_date" type="date" value="<%= lease.end_date %>" aria-invalid="<%= fieldError(errors, 'end_date') ? 'true' : 'false' %>" aria-describedby="end_date-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'end_date' }) %>
+          <span class="field-hint">Leave empty for an open-ended lease. Set a date for a fixed term; you will see a reminder on the dashboard before it ends.</span>
+        </div>
+        <div class="field">
+          <label for="rent_amount">Monthly rent <span class="req">*</span></label>
+          <div class="input-suffix">
+            <input id="rent_amount" name="rent_amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="<%= lease.rent_amount %>" required placeholder="0.00" aria-invalid="<%= fieldError(errors, 'rent_amount') ? 'true' : 'false' %>" aria-describedby="rent_amount-error">
+            <span class="suffix"><%= settings.currency %></span>
+          </div>
+          <%- include('../../partials/field-error', { errors: errors, field: 'rent_amount' }) %>
+        </div>
+        <div class="field">
+          <label for="billing_day">Rent due day each month <span class="req">*</span></label>
+          <select id="billing_day" name="billing_day" required aria-invalid="<%= fieldError(errors, 'billing_day') ? 'true' : 'false' %>" aria-describedby="billing_day-error">
+            <% for (let day = 1; day <= 28; day += 1) { %>
+              <option value="<%= day %>" <%- String(lease.billing_day) === String(day) ? 'selected' : '' %>><%= day %><%= day === 1 ? 'st' : day === 2 ? 'nd' : day === 3 ? 'rd' : 'th' %> of the month</option>
+            <% } %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'billing_day' }) %>
+          <span class="field-hint">Kept between 1 and 28 so every month has that day.</span>
+        </div>
+        <div class="field">
+          <label for="deposit_amount">Security deposit held <span class="opt">optional</span></label>
+          <div class="input-suffix">
+            <input id="deposit_amount" name="deposit_amount" type="number" inputmode="decimal" min="0" step="0.01" value="<%= lease.deposit_amount %>" placeholder="0.00" aria-invalid="<%= fieldError(errors, 'deposit_amount') ? 'true' : 'false' %>" aria-describedby="deposit_amount-error">
+            <span class="suffix"><%= settings.currency %></span>
+          </div>
+          <%- include('../../partials/field-error', { errors: errors, field: 'deposit_amount' }) %>
+          <span class="field-hint">Deposits are recorded for reference. They are not counted as rent income.</span>
+        </div>
+        <div class="field field-full">
+          <label for="notes">Lease notes <span class="opt">optional</span></label>
+          <textarea id="notes" name="notes" maxlength="500" rows="3" placeholder="Agreed terms, notice period, included utilities, or anything else."><%= lease.notes %></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions" data-tour="lease-save">
+      <a class="btn btn-ghost" href="<%= backHref %>">Cancel</a>
+      <button class="btn btn-primary" type="submit"><%= mode === 'edit' ? 'Save lease' : 'Start lease' %> <%- icon('arrow-right') %></button>
+    </div>
+  </form>
+<% } %>

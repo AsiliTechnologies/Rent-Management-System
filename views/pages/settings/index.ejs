@@ -1,0 +1,133 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Administration · Admin only</p>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-sub">Your business details and receipt wording.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <form class="form-card glass-strong" method="post" action="/settings" data-submit-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-section">
+      <div class="form-section-head">
+        <h2>Business identity</h2>
+        <p>Shows on every receipt and statement.</p>
+      </div>
+      <%- include('../../partials/errors', { errors: errors }) %>
+      <div class="form-grid">
+        <div class="field field-full">
+          <label for="org_name">Portfolio or business name <span class="req">*</span></label>
+          <input id="org_name" name="org_name" type="text" value="<%= settingsForm.org_name %>" maxlength="160" required aria-invalid="<%= fieldError(errors, 'org_name') ? 'true' : 'false' %>" aria-describedby="org_name-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'org_name' }) %>
+        </div>
+        <div class="field">
+          <label for="phone">Phone number <span class="opt">optional</span></label>
+          <input id="phone" name="phone" type="tel" value="<%= settingsForm.phone %>" maxlength="40" placeholder="e.g. +255 712 345 678">
+        </div>
+        <div class="field">
+          <label for="email">Email address <span class="opt">optional</span></label>
+          <input id="email" name="email" type="email" value="<%= settingsForm.email %>" maxlength="160" placeholder="e.g. accounts@example.com" aria-invalid="<%= fieldError(errors, 'email') ? 'true' : 'false' %>" aria-describedby="email-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'email' }) %>
+        </div>
+        <div class="field field-full">
+          <label for="address">Street address <span class="opt">optional</span></label>
+          <input id="address" name="address" type="text" value="<%= settingsForm.address %>" maxlength="255">
+        </div>
+        <div class="field">
+          <label for="city">City or town <span class="opt">optional</span></label>
+          <input id="city" name="city" type="text" value="<%= settingsForm.city %>" maxlength="100" placeholder="e.g. Arusha">
+        </div>
+        <div class="field">
+          <label for="country">Country <span class="opt">optional</span></label>
+          <input id="country" name="country" type="text" value="<%= settingsForm.country %>" maxlength="100" placeholder="e.g. Tanzania">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-head">
+        <h2>Money, dates and numbering</h2>
+        <p>Currency changes display only. Prefixes apply to new documents.</p>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="currency">Currency <span class="req">*</span></label>
+          <select id="currency" name="currency" required aria-invalid="<%= fieldError(errors, 'currency') ? 'true' : 'false' %>" aria-describedby="currency-error">
+            <% currencies.forEach(function (code) { %>
+              <option value="<%= code %>" <%- settingsForm.currency === code ? 'selected' : '' %>><%= code %></option>
+            <% }); %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'currency' }) %>
+          <span class="field-hint">All amounts are displayed in this currency, for example TZS 450,000.</span>
+        </div>
+        <div class="field">
+          <label for="timezone">Time zone <span class="req">*</span></label>
+          <select id="timezone" name="timezone" required aria-invalid="<%= fieldError(errors, 'timezone') ? 'true' : 'false' %>" aria-describedby="timezone-error">
+            <% timezones.forEach(function (zone) { %>
+              <option value="<%= zone %>" <%- settingsForm.timezone === zone ? 'selected' : '' %>><%= zone.replace(/_/g, ' ') %></option>
+            <% }); %>
+          </select>
+          <%- include('../../partials/field-error', { errors: errors, field: 'timezone' }) %>
+          <span class="field-hint">Controls “today”, overdue status and automatic invoice months.</span>
+        </div>
+        <div class="field">
+          <label for="invoice_prefix">Invoice prefix <span class="req">*</span></label>
+          <input id="invoice_prefix" name="invoice_prefix" type="text" value="<%= settingsForm.invoice_prefix %>" maxlength="12" pattern="[A-Za-z0-9]{2,12}" required aria-invalid="<%= fieldError(errors, 'invoice_prefix') ? 'true' : 'false' %>" aria-describedby="invoice_prefix-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'invoice_prefix' }) %>
+          <span class="field-hint">2–12 letters or numbers. Example: <strong><%= settingsForm.invoice_prefix %>-<%= today.slice(0, 7).replace('-', '') %>-00001</strong>.</span>
+        </div>
+        <div class="field">
+          <label for="receipt_prefix">Receipt prefix <span class="req">*</span></label>
+          <input id="receipt_prefix" name="receipt_prefix" type="text" value="<%= settingsForm.receipt_prefix %>" maxlength="12" pattern="[A-Za-z0-9]{2,12}" required aria-invalid="<%= fieldError(errors, 'receipt_prefix') ? 'true' : 'false' %>" aria-describedby="receipt_prefix-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'receipt_prefix' }) %>
+          <span class="field-hint">2–12 letters or numbers. Example: <strong><%= settingsForm.receipt_prefix %>-<%= today.slice(0, 7).replace('-', '') %>-00001</strong>.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-head">
+        <h2>Receipt and invoice wording</h2>
+        <p>Optional text on receipts and statements.</p>
+      </div>
+      <div class="form-grid">
+        <div class="field field-full">
+          <label for="payment_instructions">Payment details for tenants <span class="opt">optional</span></label>
+          <textarea id="payment_instructions" name="payment_instructions" maxlength="2000" rows="3" placeholder="e.g. Lipa Namba 123456 — Mwangi Family Rentals. Put the invoice number as the reference."><%= settingsForm.payment_instructions %></textarea>
+          <span class="field-hint">Printed on receipts under “Payment details” so tenants always know where to pay.</span>
+        </div>
+        <div class="field field-full">
+          <label for="receipt_note">Closing line on receipts <span class="opt">optional</span></label>
+          <input id="receipt_note" name="receipt_note" type="text" value="<%= settingsForm.receipt_note %>" maxlength="255" placeholder="Thank you for your payment.">
+          <span class="field-hint">Leave empty to use “Thank you for your payment.”</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="/dashboard">Cancel</a>
+      <button class="btn btn-primary" type="submit">Save settings <%- icon('arrow-right') %></button>
+    </div>
+  </form>
+
+  <div class="stack">
+    <section class="card card-pad">
+      <span class="kpi-icon" style="margin-bottom: 12px;"><%- icon('shield') %></span>
+      <h2 class="section-title" style="margin-bottom: 6px;">Good records start here</h2>
+      <p class="page-sub" style="font-size: 13px;">Use the business name and phone your tenants know.</p>
+    </section>
+    <section class="card card-pad">
+      <h2 class="section-title" style="margin-bottom: 8px;">Related administration</h2>
+      <div class="stack-sm">
+        <a class="btn btn-secondary btn-block" href="/team"><%- icon('team') %>Team &amp; manager access</a>
+        <a class="btn btn-secondary btn-block" href="/activity"><%- icon('history') %>Activity log</a>
+        <a class="btn btn-ghost btn-block" href="/account"><%- icon('user') %>My account &amp; password</a>
+      </div>
+    </section>
+    <div class="notice notice-info">
+      <%- icon('shield') %>
+      <div><strong>Your data stays in your database.</strong> Back it up with Hostinger tools, or export CSV reports.</div>
+    </div>
+  </div>
+</div>

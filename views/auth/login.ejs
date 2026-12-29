@@ -1,0 +1,44 @@
+<div class="auth-card">
+  <h2>Welcome back</h2>
+  <p class="auth-lead">Sign in to manage rent, tenants and receipts for <strong><%= settings.org_name %></strong>.</p>
+
+  <% if (signedOut) { %>
+    <div class="notice notice-success" style="margin-bottom: 16px;"><%- icon('check') %><div>You have signed out safely.</div></div>
+  <% } %>
+  <%- include('../partials/errors') %>
+
+  <form class="auth-form" method="post" action="/login" data-submit-once>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="field">
+      <label for="email">Email address <span class="req">*</span></label>
+      <input id="email" name="email" type="email" value="<%= form.email %>" autocomplete="username" inputmode="email" required autofocus placeholder="you@example.com" aria-invalid="<%= fieldError(errors, 'email') ? 'true' : 'false' %>" aria-describedby="email-error">
+      <%- include('../partials/field-error', { errors: errors, field: 'email' }) %>
+    </div>
+    <div class="field">
+      <label for="password">Password <span class="req">*</span></label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" aria-invalid="<%= fieldError(errors, 'password') ? 'true' : 'false' %>" aria-describedby="password-error">
+      <%- include('../partials/field-error', { errors: errors, field: 'password' }) %>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block auth-submit" type="submit">Sign in <%- icon('arrow-right') %></button>
+  </form>
+
+  <% if (demoLogin) { %>
+    <div class="demo-card">
+      <div class="demo-card-head">
+        <strong>Try the demo</strong>
+        <span>Sample data only</span>
+      </div>
+      <p>Sign in with this demo account to see every page. It only shows sample records, not real tenant data.</p>
+      <dl class="demo-credentials">
+        <div><dt>Email</dt><dd><%= demoLogin.email %></dd></div>
+        <div><dt>Password</dt><dd><%= demoLogin.password %></dd></div>
+      </dl>
+      <button class="btn btn-secondary btn-block" type="button" data-demo-fill data-email="<%= demoLogin.email %>" data-password="<%= demoLogin.password %>"><%- icon('key') %>Use demo account</button>
+    </div>
+  <% } %>
+
+  <div class="auth-meta">
+    <span>Forgot your password? Ask the portfolio admin to reset it for you.</span>
+  </div>
+</div>

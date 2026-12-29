@@ -1,0 +1,322 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/tenants">Tenants</a><span class="sep">/</span><% if (!hasActiveLease && hasLeaseHistory) { %><a href="/tenants/past">Past tenants</a><span class="sep">/</span><% } %><span class="current"><%= tenant.full_name %></span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Tenant</p>
+    <h1 class="page-title"><%= tenant.full_name %></h1>
+    <p class="page-sub">
+      <%= hasActiveLease ? 'Active tenant. Currently renting from you.' : (hasLeaseHistory ? 'Left tenant. Past tenancy kept for records.' : 'No lease yet.') %>
+      <%= tenant.phone ? 'Phone ' + tenant.phone + '.' : '' %>
+    </p>
+  </div>
+  <div class="page-actions" data-tour="room-pay">
+    <a class="btn btn-secondary" href="/tenants/<%= tenant.id %>/statement" target="_blank" rel="noopener"><%- icon('printer') %>Statement</a>
+    <% if (can('tenants.manage')) { %><a class="btn btn-secondary" href="/tenants/<%= tenant.id %>/edit"><%- icon('edit') %>Edit</a><% } %>
+    <% if (detail) { %>
+      <% if (can('tenants.manage')) { %><a class="btn btn-secondary" href="/leases/<%= detail.lease.id %>/edit"><%- icon('edit') %>Edit lease</a><% } %>
+      <% if (can('reports.view')) { %><a class="btn btn-secondary" href="/ledger/leases/<%= detail.lease.id %>/invoice" target="_blank" rel="noopener"><%- icon('receipt') %>Invoice</a><% } %>
+    <% } %>
+    <% if (hasActiveLease) { %>
+      <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new?lease_id=<%= activeLeaseId %>"><%- icon('wallet') %>Record payment</a><% } %>
+    <% } else if (can('tenants.manage')) { %>
+      <a class="btn btn-primary" href="/leases/new?tenant_id=<%= tenant.id %>"><%- icon('plus') %>Start lease</a>
+    <% } %>
+  </div>
+</div>
+
+<% if (detail) { %>
+  <% const lease = detail.lease; %>
+  <% const payments = detail.payments; %>
+  <% const paymentTotals = detail.totals; %>
+  <% const leaseQuery = Number(lease.id) === Number(activeLeaseId) ? '' : '?lease=' + lease.id; %>
+  <% const leaseBase = '/tenants/' + tenant.id + leaseQuery; %>
+  <% const allUrl = leaseBase + (leaseQuery ? '&' : '?') + 'all=1'; %>
+
+  <div class="mini-stats" style="margin-bottom: 20px;" data-tour="room-status">
+    <div class="mini-stat"><span>Monthly rent</span><strong data-count><%= money(lease.rent_amount) %></strong><small>Room <%= lease.unit_label %></small></div>
+    <div class="mini-stat <%= lease.months_behind === 0 && (Number(lease.ledger_balance) || 0) <= 0 ? 'clear-gradient-soft pulse-clear' : '' %>"><span>Paid up to</span><strong class="<%= lease.months_behind === 0 && (Number(lease.ledger_balance) || 0) <= 0 ? 'success-text' : '' %>"><%= lease.paid_up_to ? monthLabel(lease.paid_up_to) : 'Not recorded' %></strong><small><%= lease.months_behind > 0 ? lease.months_behind + ' month' + (lease.months_behind === 1 ? '' : 's') + ' behind' : (lease.paid_up_to && lease.paid_up_to > todayMonth ? 'Paid ahead' : 'Paid to this month') %></small></div>
+    <div class="mini-stat <%= lease.ledger_balance > 0 ? 'owed-surface' : (lease.ledger_balance < 0 ? 'clear-gradient-soft' : '') %> lift">
+      <span><%= lease.ledger_balance < 0 ? 'Extra paid' : 'Owed' %></span>
+      <strong class="<%= lease.ledger_balance < 0 ? 'success-text' : '' %>" data-count><%= money(Math.abs(lease.ledger_balance || 0)) %></strong>
+      <small><%= lease.ledger_balance > 0 ? (lease.months_behind > 0 ? lease.months_behind + ' month' + (lease.months_behind === 1 ? '' : 's') + ' of unpaid rent' : 'Rent due minus payments') : (lease.ledger_balance < 0 ? 'Payments above rent' : 'Nothing owed') %></small>
+    </div>
+  </div>
+
+  <div class="dash-grid">
+    <section class="card col-8">
+      <div class="card-head">
+        <div>
+          <h2>Payment history</h2>
+          <p><%= paymentTotals.count %> payment<%= paymentTotals.count === 1 ? '' : 's' %> on record<% if (paymentTotals.voided_count > 0) { %> · <%= paymentTotals.voided_count %> cancelled<% } %> · Total <strong data-count><%= money(paymentTotals.paid) %></strong></p>
+        </div>
+      </div>
+      <% if (payments.length === 0) { %>
+        <div class="empty empty-sm">
+          <span class="empty-icon"><%- icon('wallet') %></span>
+          <h3 class="empty-title">No payments recorded yet</h3>
+          <p class="empty-text"><%= can('billing.manage') ? 'Use “Record payment” to add money received for this room.' : 'No money has been recorded for this room yet.' %></p>
+          <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new?lease_id=<%= lease.id %>"><%- icon('plus') %>Record payment</a><% } %>
+        </div>
+      <% } else { %>
+        <% const paymentLimit = 10; %>
+        <% const mobilePaymentLimit = 1; %>
+        <% const visiblePayments = showAllPayments ? payments : payments.slice(0, paymentLimit); %>
+        <div class="table-wrap">
+          <table class="data-table table-stack">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Report</th>
+                <th scope="col">Method</th>
+                <th scope="col">Reference / notes</th>
+                <th scope="col" class="num">Amount</th>
+                <th scope="col" class="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% visiblePayments.forEach(function (payment, index) { %>
+                <% const hideOnPhone = !showAllPayments && index >= mobilePaymentLimit; %>
+                <tr class="<%= payment.voided_at ? 'row-muted' : '' %> <%= hideOnPhone ? 'mobile-extra' : '' %>">
+                  <td data-label="Date"><span class="cell-main"><%= fmtDate(payment.paid_on) %></span><% if (payment.voided_at) { %><span class="cell-sub"><span class="badge badge-danger">Cancelled</span></span><% } %></td>
+                  <td data-label="Report">
+                    <% if (payment.report_id) { %>
+                      <a class="table-link" href="/ledger/reports/<%= payment.report_id %>"><%= payment.report_period || payment.report_title %></a>
+                    <% } else { %>
+                      <span class="badge badge-info">New payment</span>
+                    <% } %>
+                  </td>
+                  <td data-label="Method"><%= METHOD_LABELS[payment.method] || payment.method %></td>
+                  <td data-label="Reference / notes">
+                    <span><%= payment.reference || '—' %></span>
+                    <% if (payment.notes) { %><span class="cell-sub"><%= truncate(payment.notes, 90) %></span><% } %>
+                    <% if (payment.voided_at) { %><span class="cell-sub">Cancelled by <%= payment.voided_by_name || 'admin' %>: <%= truncate(payment.void_reason || '', 80) %></span><% } %>
+                  </td>
+                  <td data-label="Amount" class="num"><strong class="<%= payment.voided_at ? '' : 'success-text' %>"><%= money(payment.amount) %></strong></td>
+                  <td data-label="" class="actions">
+                    <% if (can('billing.manage')) { %><a class="btn btn-secondary btn-sm" href="/ledger/payments/<%= payment.id %>/receipt">Receipt</a><% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% if (!showAllPayments && payments.length > mobilePaymentLimit) { %>
+          <% const footMobileOnly = payments.length <= paymentLimit; %>
+          <div class="card-foot payment-history-foot <%= footMobileOnly ? 'phone-only-block' : '' %>">
+            <% if (payments.length > paymentLimit) { %><span class="desk-only"><%= payments.length - paymentLimit %> more payment<%= payments.length - paymentLimit === 1 ? '' : 's' %></span><% } %>
+            <span class="phone-only"><%= payments.length - mobilePaymentLimit %> more payment<%= payments.length - mobilePaymentLimit === 1 ? '' : 's' %></span>
+            <a class="btn-link" href="<%= allUrl %>"><span class="desk-only">See all</span><span class="phone-only">See all payment history</span></a>
+          </div>
+        <% } %>
+        <% if (showAllPayments && payments.length > mobilePaymentLimit) { %>
+          <div class="card-foot"><a class="btn-link" href="<%= leaseBase %>">Show fewer</a></div>
+        <% } %>
+      <% } %>
+      <% const activePayments = payments.filter(function (p) { return !p.voided_at; }); %>
+      <% if (can('payments.void') && activePayments.length > 0) { %>
+        <details class="void-drawer">
+          <summary>
+            <span>
+              <strong>Cancel a payment</strong>
+              <small>Use this only to fix a mistake.</small>
+            </span>
+            <span class="void-drawer-chevron" aria-hidden="true"><%- icon('chevron-down', 'icon-sm') %></span>
+          </summary>
+          <div class="void-drawer-body">
+            <p class="form-note" style="margin-top: 0; margin-bottom: 12px;">The payment stays on record as cancelled. Paid up to and amount owed are reversed.</p>
+            <div class="stack-sm">
+              <% activePayments.forEach(function (payment) { %>
+                <form class="void-form" method="post" action="/ledger/payments/<%= payment.id %>/void" data-confirm="Cancel payment <%= payment.receipt_no || ('#' + payment.id) %> for <%= money(payment.amount) %>? Paid up to and amount owed will be reversed. This cannot be undone." data-submit-once>
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div style="min-width: 180px; flex: 1 1 180px;">
+                    <strong style="font-size: 13px; color: var(--ink);"><%= payment.receipt_no || ('#' + payment.id) %></strong>
+                    <span class="cell-sub" style="display: block; font-size: 12px; color: var(--muted);"><%= money(payment.amount) %> · <%= fmtDate(payment.paid_on) %></span>
+                  </div>
+                  <label class="sr-only" for="void_reason_<%= payment.id %>">Reason for cancelling this payment</label>
+                  <input id="void_reason_<%= payment.id %>" name="void_reason" type="text" maxlength="255" minlength="3" required placeholder="Reason, e.g. wrong room or amount">
+                  <button class="btn btn-danger btn-sm" type="submit">Cancel payment</button>
+                </form>
+              <% }); %>
+            </div>
+            <p class="form-note">Cancelled payments stay on record and do not count in totals.</p>
+          </div>
+        </details>
+      <% } %>
+    </section>
+
+    <div class="stack col-4">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Room and lease</h2>
+            <p>Room <%= lease.unit_label %> · <%= lease.property_name %></p>
+          </div>
+          <span class="badge badge-<%= badgeTone(lease.status) %>"><%= STATUS_LABELS[lease.status] %></span>
+        </div>
+        <dl class="detail-list">
+          <div><dt>Room / unit</dt><dd>Room <%= lease.unit_label %></dd></div>
+          <div><dt>Property</dt><dd><% if (can('properties.manage')) { %><a class="table-link" href="/properties/<%= lease.property_id %>"><%= lease.property_name %></a><% } else { %><%= lease.property_name %><% } %></dd></div>
+          <div><dt>Lease term</dt><dd><%= fmtDate(lease.start_date) %> – <%= lease.end_date ? fmtDate(lease.end_date) : 'open' %></dd></div>
+          <div><dt>Rent due day</dt><dd>Day <%= lease.billing_day %> each month</dd></div>
+          <div><dt>Deposit held</dt><dd><%= money(lease.deposit_amount) %></dd></div>
+          <div><dt>Months behind</dt><dd><%= lease.months_behind > 0 ? lease.months_behind + ' month' + (lease.months_behind === 1 ? '' : 's') : 'None' %></dd></div>
+          <% if (Math.abs(Number(lease.extra_debt) || 0) > 0.004) { %>
+            <div><dt><%= Number(lease.extra_debt) > 0 ? 'Old unpaid rent' : 'Extra paid' %></dt><dd><%= money(Math.abs(Number(lease.extra_debt))) %></dd></div>
+          <% } %>
+          <div><dt>Balance as of</dt><dd><%= lease.balance_as_of ? monthLabel(lease.balance_as_of) : '—' %></dd></div>
+          <% if (lease.notes) { %><div><dt>Lease notes</dt><dd><details class="note-fold"><summary class="note-summary-inline">Show note</summary><div style="margin-top: 6px;"><%= lease.notes %></div></details></dd></div><% } %>
+        </dl>
+        <% if (lease.status === 'active' && can('tenants.manage')) { %>
+          <div class="form-divider" style="margin: 16px 0;"></div>
+          <details class="note-fold">
+            <summary><p class="detail-label" style="margin: 0;">End lease</p></summary>
+            <form method="post" action="/leases/<%= lease.id %>/end" style="margin-top: 12px;" data-confirm="End this lease? The room becomes vacant. Any unpaid rent stays on record." data-submit-once>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field">
+                <label for="end_date">End date <span class="req">*</span></label>
+                <input id="end_date" name="end_date" type="date" value="<%= today %>" max="<%= today %>" required>
+              </div>
+              <div class="field">
+                <label for="ended_reason">Reason <span class="opt">optional</span></label>
+                <input id="ended_reason" name="ended_reason" type="text" maxlength="255" placeholder="e.g. Tenant moved out">
+              </div>
+              <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash') %>End lease</button>
+            </form>
+          </details>
+        <% } %>
+      </section>
+
+      <% if (lease.status === 'active' && can('billing.manage')) { %>
+        <section class="card glass lift" data-tour="room-edit">
+          <div class="card-head">
+            <div>
+              <h2>Edit amount owed</h2>
+              <p>Fix the record when needed.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <form class="position-form" method="post" action="/ledger/leases/<%= lease.id %>/position" data-submit-once>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="field">
+                <label for="paid_up_to">Paid up to <span class="req">*</span></label>
+                <input id="paid_up_to" name="paid_up_to" type="month" value="<%= lease.paid_up_to || todayMonth %>" required>
+                <span class="field-hint">The last month the tenant has paid for.</span>
+              </div>
+              <div class="field">
+                <label for="dept">Amount owed <span class="opt">optional</span></label>
+                <input id="dept" name="dept" type="number" inputmode="decimal" min="0" step="0.01" placeholder="<%= Math.max(0, Number(lease.ledger_balance) || 0).toFixed(2) %>">
+                <span class="field-hint">Blank = normal amount. Type 0 to clear it.</span>
+              </div>
+              <button class="btn btn-primary btn-block" type="submit"><%- icon('check') %> Save amount owed</button>
+            </form>
+          </div>
+        </section>
+      <% } %>
+
+      <% if (leases.length > 1) { %>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Leases</h2>
+              <p><%= leases.length %> tenancies on record</p>
+            </div>
+          </div>
+          <div class="list">
+            <% leases.forEach(function (item) { %>
+              <a class="list-item" href="/tenants/<%= tenant.id %>?lease=<%= item.id %>" <%- Number(item.id) === Number(lease.id) ? 'aria-current="true"' : '' %>>
+                <div class="list-main">
+                  <div class="list-title">Room <%= item.unit_label %> · <%= item.property_name %></div>
+                  <div class="list-sub"><%= fmtDate(item.start_date) %> – <%= item.end_date ? fmtDate(item.end_date) : 'open' %> · <%= STATUS_LABELS[item.status] %></div>
+                </div>
+                <div class="list-meta"><strong class="<%= item.balance > 0 ? 'danger-text' : '' %>"><%= money(item.balance) %></strong></div>
+              </a>
+            <% }); %>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="card card-pad">
+        <h2 class="section-title" style="margin-bottom: 14px;">Contact details</h2>
+        <div class="contact-list">
+          <div class="contact-row"><%- icon('user') %><div><span>Phone</span><% if (tenant.phone) { %><a href="tel:<%= tenant.phone %>"><%= tenant.phone %></a><% } else { %><strong class="text-muted">Not recorded</strong><% } %></div></div>
+          <div class="contact-row"><%- icon('file-text') %><div><span>Email</span><% if (tenant.email) { %><a href="mailto:<%= tenant.email %>"><%= tenant.email %></a><% } else { %><strong class="text-muted">Not recorded</strong><% } %></div></div>
+          <div class="contact-row"><%- icon('shield') %><div><span>National ID / passport</span><strong><%= tenant.national_id || 'Not recorded' %></strong></div></div>
+          <div class="contact-row"><%- icon('users') %><div><span>Emergency contact</span><strong><%= tenant.emergency_name || 'Not recorded' %></strong><% if (tenant.emergency_phone) { %><span style="text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--text); margin-top: 2px;"><%= tenant.emergency_phone %></span><% } %></div></div>
+        </div>
+        <% if (tenant.notes) { %>
+          <div class="form-divider" style="margin: 16px 0;"></div>
+          <details class="note-fold">
+            <summary><p class="detail-label" style="margin: 0;">Private notes</p></summary>
+            <p class="page-sub" style="font-size: 13px; margin-top: 6px;"><%= tenant.notes %></p>
+          </details>
+        <% } %>
+      </section>
+
+      <section class="card card-pad">
+        <h2 class="section-title" style="margin-bottom: 6px;">Account statement</h2>
+        <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">A printable rent record with running balance.</p>
+        <a class="btn btn-secondary btn-block" href="/tenants/<%= tenant.id %>/statement" target="_blank" rel="noopener"><%- icon('printer') %>Open statement</a>
+      </section>
+
+      <% if (can('records.delete')) { %>
+        <section class="card card-pad">
+          <h2 class="section-title" style="margin-bottom: 6px;">Remove tenant</h2>
+          <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">Tenants with lease history stay on record.</p>
+          <form method="post" action="/tenants/<%= tenant.id %>/delete" data-confirm="Delete <%= tenant.full_name %>? This cannot be undone." data-submit-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-sm" type="submit" <%- hasLeaseHistory ? 'disabled' : '' %>><%- icon('trash') %>Delete tenant</button>
+          </form>
+        </section>
+      <% } %>
+    </div>
+  </div>
+<% } else { %>
+  <section class="card">
+    <div class="empty">
+      <span class="empty-icon"><%- icon('file-text') %></span>
+      <h2 class="empty-title">No lease yet for <%= tenant.full_name %></h2>
+      <p class="empty-text">Start a lease to place them in a free room.</p>
+      <% if (can('tenants.manage')) { %><a class="btn btn-primary" href="/leases/new?tenant_id=<%= tenant.id %>"><%- icon('plus') %>Start a lease</a><% } %>
+    </div>
+  </section>
+
+  <div class="dash-grid">
+    <section class="card col-8 card-pad">
+      <h2 class="section-title" style="margin-bottom: 14px;">Contact details</h2>
+      <div class="contact-list">
+        <div class="contact-row"><%- icon('user') %><div><span>Phone</span><% if (tenant.phone) { %><a href="tel:<%= tenant.phone %>"><%= tenant.phone %></a><% } else { %><strong class="text-muted">Not recorded</strong><% } %></div></div>
+        <div class="contact-row"><%- icon('file-text') %><div><span>Email</span><% if (tenant.email) { %><a href="mailto:<%= tenant.email %>"><%= tenant.email %></a><% } else { %><strong class="text-muted">Not recorded</strong><% } %></div></div>
+        <div class="contact-row"><%- icon('shield') %><div><span>National ID / passport</span><strong><%= tenant.national_id || 'Not recorded' %></strong></div></div>
+        <div class="contact-row"><%- icon('users') %><div><span>Emergency contact</span><strong><%= tenant.emergency_name || 'Not recorded' %></strong><% if (tenant.emergency_phone) { %><span style="text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--text); margin-top: 2px;"><%= tenant.emergency_phone %></span><% } %></div></div>
+      </div>
+      <% if (tenant.notes) { %>
+        <div class="form-divider" style="margin: 16px 0;"></div>
+        <details class="note-fold">
+          <summary><p class="detail-label" style="margin: 0;">Private notes</p></summary>
+          <p class="page-sub" style="font-size: 13px; margin-top: 6px;"><%= tenant.notes %></p>
+        </details>
+      <% } %>
+    </section>
+
+    <div class="stack col-4">
+      <section class="card card-pad">
+        <h2 class="section-title" style="margin-bottom: 6px;">Account statement</h2>
+        <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">A printable rent record with running balance.</p>
+        <a class="btn btn-secondary btn-block" href="/tenants/<%= tenant.id %>/statement" target="_blank" rel="noopener"><%- icon('printer') %>Open statement</a>
+      </section>
+
+      <% if (can('records.delete')) { %>
+        <section class="card card-pad">
+          <h2 class="section-title" style="margin-bottom: 6px;">Remove tenant</h2>
+          <p class="page-sub" style="font-size: 13px; margin-bottom: 12px;">Only tenants with no lease history can be deleted.</p>
+          <form method="post" action="/tenants/<%= tenant.id %>/delete" data-confirm="Delete <%= tenant.full_name %>? This cannot be undone." data-submit-once>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-sm" type="submit"><%- icon('trash') %>Delete tenant</button>
+          </form>
+        </section>
+      <% } %>
+    </div>
+  </div>
+<% } %>

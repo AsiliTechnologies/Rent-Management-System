@@ -1,0 +1,128 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Tenants · Archive</p>
+    <h1 class="page-title">Past tenants</h1>
+    <p class="page-sub">People who have moved out. Their old page, payments and statement stay here for your records.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/tenants"><%- icon('users') %>Current tenants</a>
+    <% if (can('tenants.manage')) { %><a class="btn btn-primary" href="/tenants/new"><%- icon('plus') %>Add tenant</a><% } %>
+  </div>
+</div>
+
+<div class="kpi-grid kpi-grid-2">
+  <article class="kpi">
+    <div class="kpi-top">
+      <span class="kpi-label">Past tenants</span>
+      <span class="kpi-icon"><%- icon('history') %></span>
+    </div>
+    <div class="kpi-value"><%= totals.past %></div>
+    <div class="kpi-meta"><span>Moved out, kept for records</span></div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-top">
+      <span class="kpi-label">Total rent collected</span>
+      <span class="kpi-icon clear"><%- icon('wallet') %></span>
+    </div>
+    <div class="kpi-value kpi-clear kpi-money"><%= money(totals.collected) %></div>
+    <div class="kpi-meta"><span>Sum of payments received from past tenants only</span></div>
+  </article>
+</div>
+
+<form class="filter-bar" method="get" action="/tenants/past" role="search">
+  <div class="filter-field wide">
+    <label for="q">Search past tenants</label>
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <input id="q" name="q" type="search" value="<%= q %>" placeholder="Name, phone, email or ID number">
+    </div>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Search</button>
+    <% if (q) { %><a class="btn btn-ghost" href="/tenants/past">Clear</a><% } %>
+  </div>
+  <p class="filter-summary"><strong><%= pager.total %></strong> past tenant<%= pager.total === 1 ? '' : 's' %></p>
+</form>
+
+<div class="card">
+  <% if (tenants.length === 0) { %>
+    <div class="empty">
+      <span class="empty-icon"><%- icon('history') %></span>
+      <% if (q) { %>
+        <h2 class="empty-title">No past tenant matches this search</h2>
+        <p class="empty-text">Try another name, or clear the search.</p>
+        <a class="btn btn-secondary" href="/tenants/past">Clear search</a>
+      <% } else { %>
+        <h2 class="empty-title">No past tenants yet</h2>
+        <p class="empty-text">When a tenant ends their lease, they move here from the Tenants page.</p>
+        <a class="btn btn-secondary" href="/tenants">Back to tenants</a>
+      <% } %>
+    </div>
+  <% } else { %>
+    <ul class="tenant-quick-list" aria-label="Past tenants">
+      <% tenants.forEach(function (tenant) { %>
+        <li>
+          <a class="tenant-quick-row" href="/tenants/<%= tenant.id %>" aria-label="View <%= tenant.full_name %>">
+            <span class="tenant-quick-dot <%= tenant.balance > 0 ? 'behind' : 'cleared' %>" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= tenant.full_name %></span>
+              <span class="tenant-quick-sub"><%= tenant.last_unit ? 'Room ' + tenant.last_unit + ' · ' : '' %><%= tenant.balance > 0 ? money(tenant.balance) + ' owed' : 'Nothing owed' %></span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <div class="table-wrap quick-source">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Tenant</th>
+            <th scope="col">Last room</th>
+            <th scope="col" class="num">Total paid</th>
+            <th scope="col" class="num">Final owed</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% tenants.forEach(function (tenant) { %>
+            <tr>
+              <td data-label="Tenant">
+                <div class="tenant-cell">
+                  <span class="tenant-avatar" aria-hidden="true"><%= initials(tenant.full_name) %></span>
+                  <div>
+                    <a class="table-link cell-main" href="/tenants/<%= tenant.id %>"><%= tenant.full_name %></a>
+                    <span class="cell-sub"><%= tenant.phone || tenant.email || 'No contact details yet' %></span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Last room">
+                <% if (tenant.last_unit) { %>
+                  <span class="cell-main" style="font-weight: 500;"><%= tenant.last_unit %></span>
+                  <span class="cell-sub">Left<%= tenant.last_end_date ? ' ' + fmtDate(tenant.last_end_date) : '' %></span>
+                <% } else { %>
+                  <span class="text-muted">No room on record</span>
+                <% } %>
+              </td>
+              <td data-label="Total paid" class="num" title="Sum of payments received from this tenant">
+                <strong class="success-text"><%= money(tenant.total_paid) %></strong>
+                <span class="cell-sub">Sum of <%= tenant.payment_count %> payment<%= tenant.payment_count === 1 ? '' : 's' %> received</span>
+              </td>
+              <td data-label="Final owed" class="num" title="Rent due minus payments received when the lease ended">
+                <strong class="<%= tenant.balance > 0 ? 'danger-text' : '' %>"><%= money(tenant.balance) %></strong>
+                <span class="cell-sub"><%= tenant.balance > 0 ? 'Unpaid rent left' : (tenant.balance < 0 ? 'Extra paid' : 'Nothing owed') %></span>
+              </td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-secondary btn-sm" href="/tenants/<%= tenant.id %>">View</a>
+                  <a class="btn btn-secondary btn-sm" href="/tenants/<%= tenant.id %>/statement" target="_blank" rel="noopener"><%- icon('printer') %>Statement</a>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <%- include('../../partials/pagination', { pager: pager }) %>
+  <% } %>
+</div>

@@ -1,0 +1,18 @@
+<% if (pager && pager.total > 0 && pager.pages > 1) { %>
+  <nav class="pager" aria-label="Pagination">
+    <p class="pager-info">Showing <%= pager.from %>–<%= pager.to %> of <%= pager.total %></p>
+    <div class="pager-links">
+      <a class="page-link <%= pager.hasPrev ? '' : 'disabled' %>" href="<%= urlWith({ page: pager.page - 1 }) %>" aria-label="Previous page" <%- pager.hasPrev ? '' : 'aria-disabled="true" tabindex="-1"' %>>‹</a>
+      <% pager.pageList.forEach(function (item) { %>
+        <% if (item === '…') { %>
+          <span class="page-link gap" aria-hidden="true">…</span>
+        <% } else { %>
+          <a class="page-link <%= item === pager.page ? 'active' : '' %>" href="<%= urlWith({ page: item }) %>" <%- item === pager.page ? 'aria-current="page"' : '' %>><%= item %></a>
+        <% } %>
+      <% }); %>
+      <a class="page-link <%= pager.hasNext ? '' : 'disabled' %>" href="<%= urlWith({ page: pager.page + 1 }) %>" aria-label="Next page" <%- pager.hasNext ? '' : 'aria-disabled="true" tabindex="-1"' %>>›</a>
+    </div>
+  </nav>
+<% } else if (pager && pager.total > 0) { %>
+  <div class="pager"><p class="pager-info">Showing <%= pager.from %>–<%= pager.to %> of <%= pager.total %></p></div>
+<% } %>

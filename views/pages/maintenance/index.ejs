@@ -1,0 +1,147 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Operations</p>
+    <h1 class="page-title">Maintenance</h1>
+    <p class="page-sub">Track repairs and costs from first report to done.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/maintenance/new"><%- icon('plus') %>Log maintenance</a>
+  </div>
+</div>
+
+<div class="tabs" role="navigation" aria-label="Maintenance status">
+  <a class="tab <%= filterStatus === '' ? 'active' : '' %>" href="<%= urlWith({ status: undefined, page: undefined }) %>">All <span class="tab-count"><%= counts.all %></span></a>
+  <a class="tab <%= filterStatus === 'open' ? 'active' : '' %>" href="<%= urlWith({ status: 'open', page: undefined }) %>">Open <span class="tab-count"><%= counts.open %></span></a>
+  <a class="tab <%= filterStatus === 'in_progress' ? 'active' : '' %>" href="<%= urlWith({ status: 'in_progress', page: undefined }) %>">In progress <span class="tab-count"><%= counts.in_progress %></span></a>
+  <a class="tab <%= filterStatus === 'resolved' ? 'active' : '' %>" href="<%= urlWith({ status: 'resolved', page: undefined }) %>">Resolved <span class="tab-count"><%= counts.resolved %></span></a>
+</div>
+
+<form class="filter-bar" method="get" action="/maintenance" role="search">
+  <input type="hidden" name="status" value="<%= filterStatus %>">
+  <div class="filter-field wide">
+    <label for="q">Search maintenance</label>
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <input id="q" name="q" type="search" value="<%= q %>" placeholder="Title, description, property or vendor">
+    </div>
+  </div>
+  <div class="filter-field narrow">
+    <label for="priority">Priority</label>
+    <select id="priority" name="priority">
+      <option value="">All priorities</option>
+      <% priorities.forEach(function (priority) { %>
+        <option value="<%= priority %>" <%- filterPriority === priority ? 'selected' : '' %>><%= PRIORITY_LABELS[priority] %></option>
+      <% }); %>
+    </select>
+  </div>
+  <div class="filter-field narrow">
+    <label for="property_id">Property</label>
+    <select id="property_id" name="property_id">
+      <option value="">All properties</option>
+      <% properties.forEach(function (property) { %>
+        <option value="<%= property.id %>" <%- filterPropertyId === String(property.id) ? 'selected' : '' %>><%= property.name %></option>
+      <% }); %>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Filter</button>
+    <% if (q || filterPriority || filterPropertyId) { %><a class="btn btn-ghost" href="/maintenance<%= filterStatus ? '?status=' + filterStatus : '' %>">Clear</a><% } %>
+  </div>
+  <p class="filter-summary"><strong><%= pager.total %></strong> record<%= pager.total === 1 ? '' : 's' %></p>
+</form>
+
+<div class="card">
+  <% if (records.length === 0) { %>
+    <div class="empty">
+      <span class="empty-icon"><%- icon('tool') %></span>
+      <% if (q || filterPriority || filterPropertyId || filterStatus) { %>
+        <h2 class="empty-title">No maintenance records match these filters</h2>
+        <p class="empty-text">Try another status, priority or search term, or clear the filters.</p>
+        <a class="btn btn-secondary" href="/maintenance">Clear filters</a>
+      <% } else { %>
+        <h2 class="empty-title">No maintenance records yet</h2>
+        <p class="empty-text">Log a leaking tap, a broken lock or a repaint. You can track it as open, in progress, then resolved with the final cost.</p>
+        <a class="btn btn-primary" href="/maintenance/new"><%- icon('plus') %>Log first issue</a>
+      <% } %>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Issue</th>
+            <th scope="col">Property / unit</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Status</th>
+            <th scope="col">Reported</th>
+            <th scope="col" class="num">Cost</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% records.forEach(function (record) { %>
+            <tr>
+              <td data-label="Issue">
+                <a class="table-link cell-main" href="/maintenance/<%= record.id %>"><%= record.title %></a>
+                <span class="cell-sub"><%= truncate(record.description || 'No description', 70) %></span>
+              </td>
+              <td data-label="Property / unit"><%= record.property_name %><span class="cell-sub"><%= record.unit_label || 'Whole property' %></span></td>
+              <td data-label="Priority"><span class="badge badge-<%= badgeTone(record.priority) %>"><%= PRIORITY_LABELS[record.priority] %></span></td>
+              <td data-label="Status"><span class="badge badge-<%= badgeTone(record.status) %>"><%= MAINTENANCE_STATUS[record.status] %></span></td>
+              <td data-label="Reported"><%= fmtDate(record.reported_on) %><% if (record.resolved_on) { %><span class="cell-sub">Resolved <%= fmtDate(record.resolved_on) %></span><% } %></td>
+              <td data-label="Cost" class="num">
+                <strong><%= money(record.cost) %></strong>
+                <span class="cell-sub"><%= record.expense_id ? 'In expenses' : (record.status === 'resolved' ? 'No expense' : 'Estimated') %></span>
+              </td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-secondary btn-sm" href="/maintenance/<%= record.id %>">View</a>
+                  <a class="btn btn-ghost btn-icon btn-sm" href="/maintenance/<%= record.id %>/edit" aria-label="Update maintenance: <%= record.title %>" title="Update"><%- icon('edit') %></a>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+    <%- include('../../partials/pagination', { pager: pager }) %>
+  <% } %>
+</div>
+
+<section class="card" style="margin-top: 20px;">
+  <div class="card-head">
+    <div>
+      <h2>Expenses</h2>
+      <p>Costs from resolved maintenance and other property expenses</p>
+    </div>
+    <span class="badge"><%= expenseCount %> record<%= expenseCount === 1 ? '' : 's' %> · <%= money(expenseTotal) %></span>
+  </div>
+  <% if (expenses.length === 0) { %>
+    <div class="panel-empty"><strong>No expenses yet</strong>Resolve a maintenance issue with a cost to record an expense.</div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Property</th>
+            <th scope="col">Category</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% expenses.forEach(function (expense) { %>
+            <tr>
+              <td data-label="Date"><%= fmtDate(expense.expense_date) %></td>
+              <td data-label="Property"><%= expense.property_name %></td>
+              <td data-label="Category"><%= expense.category %></td>
+              <td data-label="Description"><%= expense.description || expense.payee || '—' %></td>
+              <td data-label="Amount" class="num"><strong><%= money(expense.amount) %></strong></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>

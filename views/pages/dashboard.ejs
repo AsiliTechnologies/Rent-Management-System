@@ -1,0 +1,294 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub">Your rent at a glance.</p>
+  </div>
+  <div class="page-actions">
+    <% if (can('tenants.manage')) { %><a class="btn btn-secondary" href="/tenants/new"><%- icon('plus') %>Add tenant</a><% } %>
+    <% if (can('reports.view')) { %><a class="btn btn-secondary" href="/reports"><%- icon('printer') %>Print report</a><% } %>
+    <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+  </div>
+</div>
+
+<% if (!data.hasData) { %>
+  <div class="card">
+    <div class="empty">
+      <span class="empty-icon"><%- icon('building') %></span>
+      <h2 class="empty-title">Start your rent ledger</h2>
+      <p class="empty-text">Add your first property and rooms, add tenants, then start leases. The rent ledger will show monthly rent, Paid up to, and unpaid rent for every room.</p>
+      <div class="btn-group">
+        <% if (can('properties.manage')) { %><a class="btn btn-primary" href="/properties/new"><%- icon('plus') %>Add a property</a><% } %>
+        <% if (can('tenants.manage')) { %><a class="btn btn-secondary" href="/tenants/new"><%- icon('plus') %>Add a tenant</a><% } %>
+      </div>
+    </div>
+  </div>
+<% } else { %>
+  <%
+    var curMonth = today.slice(0, 7);
+    var sparkVals = data.series.map(function (s) { return Number(s.collected) || 0; });
+    var sparkMax = Math.max.apply(null, sparkVals.concat([1]));
+    var sparkW = 300, sparkH = 78, sparkTop = 10, sparkBottom = 70;
+    var sparkPts = sparkVals.map(function (v, i) {
+      var x = sparkVals.length > 1 ? (i / (sparkVals.length - 1)) * sparkW : sparkW / 2;
+      var y = sparkBottom - (v / sparkMax) * (sparkBottom - sparkTop);
+      return { x: x, y: y };
+    });
+    var sparkLine = sparkPts.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ');
+    var sparkArea = sparkLine + ' L' + sparkW + ' ' + sparkH + ' L0 ' + sparkH + ' Z';
+    var curIdx = data.series.findIndex(function (s) { return s.month === curMonth; });
+  %>
+  <section class="balance-card" data-tour="dashboard-kpis" aria-label="Balance">
+    <input class="balance-radio" type="radio" name="balance-view" id="balance-view-collected" checked>
+    <input class="balance-radio" type="radio" name="balance-view" id="balance-view-owed">
+
+    <div class="balance-head">
+      <h2 class="balance-title">Balance</h2>
+      <div class="balance-seg" role="tablist" aria-label="Balance view">
+        <label class="balance-seg-btn" for="balance-view-collected">Collected</label>
+        <label class="balance-seg-btn" for="balance-view-owed">To collect</label>
+      </div>
+    </div>
+
+    <div class="balance-hero">
+      <div class="balance-main">
+        <div class="balance-view balance-view-collected">
+          <div class="balance-figure-row">
+            <span class="balance-figure"><%= money(data.collectedThisMonth) %></span>
+            <span class="balance-trend <%= data.trendPct < 0 ? 'down' : '' %>">
+              <svg class="balance-arrow <%= data.trendPct < 0 ? 'down' : 'up' %>" viewBox="0 0 14 12" aria-hidden="true"><% if (data.trendPct < 0) { %><path d="M1 3l4 4 2.5-2.5L12 9"/><path d="M8.5 9H12V5.5"/><% } else { %><path d="M1 9l4-4 2.5 2.5L12 3"/><path d="M8.5 3H12v3.5"/><% } %></svg>
+              <%= data.trendPct > 0 ? '+' : '' %><%= data.trendPct %>%
+            </span>
+          </div>
+          <p class="balance-note">Rent collected this month.</p>
+          <a class="balance-link" href="/ledger/payments?month=<%= curMonth %>">See this month’s payments <%- icon('arrow-right', 'icon-sm') %></a>
+        </div>
+        <div class="balance-view balance-view-owed">
+          <div class="balance-figure-row">
+            <span class="balance-figure balance-figure-owed"><%= money(data.outstanding) %></span>
+          </div>
+          <p class="balance-note">Unpaid rent today · <strong><%= data.inArrearsCount %> tenant<%= data.inArrearsCount === 1 ? '' : 's' %> behind</strong>.</p>
+          <a class="balance-link" href="/ledger?filter=behind">See who is behind <%- icon('arrow-right', 'icon-sm') %></a>
+        </div>
+      </div>
+      <div class="balance-spark">
+        <svg class="balance-spark-svg" viewBox="0 0 300 78" role="img" aria-label="Rent collected each month this year">
+          <defs>
+            <linearGradient id="balanceSparkFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#00c9b1" stop-opacity="0.38"/>
+              <stop offset="100%" stop-color="#00c9b1" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="<%= sparkArea %>" fill="url(#balanceSparkFill)"/>
+          <path d="<%= sparkLine %>" fill="none" stroke="#00a892" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <% if (curIdx >= 0) { %>
+            <circle cx="<%= sparkPts[curIdx].x.toFixed(1) %>" cy="<%= sparkPts[curIdx].y.toFixed(1) %>" r="4" fill="#00a892" stroke="var(--surface)" stroke-width="2.5"/>
+          <% } %>
+        </svg>
+        <div class="balance-spark-axis">
+          <% [0, 3, 6, 9].forEach(function (i) { %><span><%= monthLabel(data.series[i].month, 'short').split(' ')[0] %></span><% }); %>
+        </div>
+      </div>
+    </div>
+
+    <div class="balance-stats">
+      <div class="balance-stat balance-stat-slot">
+        <a class="balance-stat balance-stat-to-collect" href="/ledger?filter=behind" title="See every tenant who is behind on rent">
+          <span class="balance-stat-label">To collect</span>
+          <span class="balance-stat-row">
+            <svg class="balance-arrow down" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 3l4 4 2.5-2.5L12 9"/><path d="M8.5 9H12V5.5"/></svg>
+            <strong><%= money(data.outstanding) %></strong>
+          </span>
+        </a>
+        <a class="balance-stat balance-stat-collected" href="/ledger/payments?month=<%= curMonth %>" title="See this month's payments">
+          <span class="balance-stat-label">Collected</span>
+          <span class="balance-stat-row">
+            <svg class="balance-arrow up" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 9l4-4 2.5 2.5L12 3"/><path d="M8.5 3H12v3.5"/></svg>
+            <strong><%= money(data.collectedThisMonth) %></strong>
+          </span>
+        </a>
+      </div>
+      <a class="balance-stat" href="/ledger" title="See all rooms with an active lease">
+        <span class="balance-stat-label">Rooms let</span>
+        <span class="balance-stat-row">
+          <svg class="balance-arrow up" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 9l4-4 2.5 2.5L12 3"/><path d="M8.5 3H12v3.5"/></svg>
+          <strong><%= data.occupiedUnits %> / <%= data.billableUnits %></strong>
+        </span>
+      </a>
+      <a class="balance-stat" href="/ledger?filter=ahead" title="See every room that paid ahead">
+        <span class="balance-stat-label">Paid ahead</span>
+        <span class="balance-stat-row">
+          <svg class="balance-arrow up" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 9l4-4 2.5 2.5L12 3"/><path d="M8.5 3H12v3.5"/></svg>
+          <strong><%= data.paidAheadCount %></strong>
+        </span>
+      </a>
+      <a class="balance-stat" href="/properties" title="See all properties and rooms">
+        <span class="balance-stat-label">Vacant</span>
+        <span class="balance-stat-row">
+          <svg class="balance-arrow down" viewBox="0 0 14 12" aria-hidden="true"><path d="M1 3l4 4 2.5-2.5L12 9"/><path d="M8.5 9H12V5.5"/></svg>
+          <strong><%= data.vacantUnits %></strong>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <div class="dash-grid dash-charts">
+    <section class="card col-8">
+      <div class="card-head">
+        <div>
+          <h2>Rent collected</h2>
+          <p>This year</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <% var seriesMax = Math.max.apply(null, data.series.map(function (s) { return s.collected; }).concat([1])); %>
+        <% function shortMoney(v) { v = Number(v) || 0; if (Math.abs(v) >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M'; if (Math.abs(v) >= 1000) return Math.round(v / 1000) + 'k'; return String(Math.round(v)); } %>
+        <div class="bar-chart" role="img" aria-label="Rent collected this year">
+          <% data.series.forEach(function (item, index) { %>
+            <a class="bar-col<%= item.month === today.slice(0, 7) ? ' current' : '' %>" href="/ledger/payments?month=<%= item.month %>" title="<%= monthLabel(item.month) %>: <%= money(item.collected) %>. Click to see the payments.">
+              <span class="bar-value"><%= shortMoney(item.collected) %></span>
+              <div class="bar-track">
+                <div class="bar-fill" style="height: <%= Math.max(3, Math.round((item.collected / seriesMax) * 100)) %>%;"></div>
+              </div>
+              <span class="bar-month"><%= monthLabel(item.month, 'short').split(' ')[0] %></span>
+            </a>
+          <% }); %>
+        </div>
+        <% var yearCollected = data.series.reduce(function (sum, item) { return sum + (Number(item.collected) || 0); }, 0); %>
+        <p class="dash-note">This year: <strong><%= money(yearCollected) %></strong></p>
+      </div>
+    </section>
+
+    <section class="card col-4">
+      <div class="card-head">
+        <div>
+          <h2>Unpaid rent by property</h2>
+          <p>Who owes the most</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <% if (data.deptByProperty.length === 0) { %>
+          <p class="dash-note">No unpaid rent this month.</p>
+        <% } else { %>
+          <% var deptMax = Math.max.apply(null, data.deptByProperty.map(function (p) { return p.outstanding; }).concat([1])); %>
+          <div class="hbar-list">
+            <% data.deptByProperty.slice(0, 5).forEach(function (property) { %>
+              <a class="hbar-row hbar-link" href="/ledger?property_id=<%= property.property_id %>&filter=behind" title="See who is behind in <%= property.property_name %>">
+                <div class="hbar-head">
+                  <span><%= property.property_name %></span>
+                  <strong data-count><%= money(property.outstanding) %></strong>
+                </div>
+                <div class="hbar-track"><div class="hbar-fill" style="width: <%= Math.max(4, Math.round((property.outstanding / deptMax) * 100)) %>%;"></div></div>
+                <span class="hbar-sub"><%= property.tenants %> tenant<%= property.tenants === 1 ? '' : 's' %> behind</span>
+              </a>
+            <% }); %>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-grid">
+    <section class="card col-12" data-tour="dashboard-payments">
+      <div class="card-head">
+        <h2 style="margin:0;">Payment status</h2>
+        <div class="inv-tabs dash-tabs" role="tablist">
+            <button type="button" class="inv-tab" data-dash-tab="due">Due <span class="count"><%= data.inArrears.length %></span></button>
+            <button type="button" class="inv-tab" data-dash-tab="overdue">Overdue <span class="count"><%= data.inArrears.filter(function (l) { return Number(l.months_behind || 0) >= 3; }).length %></span></button>
+            <button type="button" class="inv-tab" data-dash-tab="paid">Recent paid <span class="count"><%= data.recentPayments.length %></span></button>
+          </div>
+      </div>
+      <div class="card-body">
+
+        <div data-dash-panel="due">
+          <% if (data.inArrears.length === 0) { %>
+            <div class="empty empty-sm">
+              <span class="empty-icon"><%- icon('check') %></span>
+              <h3 class="empty-title">All tenants are up to date</h3>
+              <p class="empty-text">No active tenant has unpaid rent this month.</p>
+            </div>
+          <% } else { %>
+            <div class="dash-list">
+              <% data.inArrears.slice(0, 5).forEach(function (lease, i) { %>
+                <div class="dash-row<%= i >= 3 ? ' mobile-extra' : '' %>" data-lease-href="/tenants/<%= lease.tenant_id %>">
+                  <div class="dash-row-main">
+                    <% if (can('reports.view')) { %><a class="table-link dash-row-title" href="/tenants/<%= lease.tenant_id %>"><%= lease.tenant_name %></a><% } else { %><span class="cell-main dash-row-title"><%= lease.tenant_name %></span><% } %>
+                    <span class="dash-row-sub"><%= lease.property_name %> · <%= lease.unit_label %> · Paid up to <%= lease.paid_up_to ? monthLabel(lease.paid_up_to, 'short') : 'not recorded' %></span>
+                  </div>
+                  <div class="dash-row-side">
+                    <strong class="kpi-dept"><%= money(lease.ledger_balance) %></strong>
+                    <% if (can('reports.view')) { %><a class="btn btn-secondary btn-sm" href="/ledger/leases/<%= lease.id %>/invoice">Invoice</a><% } %>
+                    <% if (can('billing.manage')) { %><a class="btn btn-primary btn-sm" href="/ledger/payments/new?lease_id=<%= lease.id %>">Pay</a><% } %>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+            <% if (data.inArrears.length > 3) { %>
+              <div class="card-foot"><% if (data.inArrears.length > 5) { %><span><%= data.inArrears.length - 5 %> more tenant<%= data.inArrears.length - 5 === 1 ? '' : 's' %> owe rent</span><% } %><a class="btn-link" href="/ledger?filter=behind">See all</a></div>
+            <% } %>
+          <% } %>
+        </div>
+
+        <div data-dash-panel="paid" hidden>
+          <% if (data.recentPayments.length === 0) { %>
+            <div class="empty empty-sm">
+              <span class="empty-icon"><%- icon('wallet') %></span>
+              <h3 class="empty-title">No payments yet</h3>
+              <p class="empty-text">Record the first rent payment from the rent ledger.</p>
+              <% if (can('billing.manage')) { %><a class="btn btn-primary" href="/ledger/payments/new"><%- icon('plus') %>Record payment</a><% } %>
+            </div>
+          <% } else { %>
+            <div class="dash-list">
+              <% data.recentPayments.slice(0, 5).forEach(function (payment, i) { %>
+                <div class="dash-row<%= i >= 3 ? ' mobile-extra' : '' %>">
+                  <div class="dash-row-main">
+                    <% if (can('reports.view')) { %><a class="table-link dash-row-title" href="/tenants/<%= payment.tenant_id %>"><%= payment.tenant_name %></a><% } else { %><span class="cell-main dash-row-title"><%= payment.tenant_name %></span><% } %>
+                    <span class="dash-row-sub"><%= fmtDate(payment.paid_on) %> · <%= payment.unit_label %> · <%= METHOD_LABELS[payment.method] || payment.method %></span>
+                  </div>
+                  <div class="dash-row-side">
+                    <strong class="kpi-clear"><%= money(payment.amount) %></strong>
+                    <% if (can('reports.view')) { %><a class="btn btn-secondary btn-sm" href="/ledger/payments/<%= payment.id %>/receipt">Receipt</a><% } %>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+            <% if (data.recentPayments.length > 3) { %>
+              <div class="card-foot"><% if (data.recentPayments.length > 5) { %><span><%= data.recentPayments.length - 5 %> more payment<%= data.recentPayments.length - 5 === 1 ? '' : 's' %></span><% } %><a class="btn-link" href="/ledger/payments">See all</a></div>
+            <% } %>
+          <% } %>
+        </div>
+
+        <div data-dash-panel="overdue" hidden>
+          <% var overdueList = data.inArrears.filter(function (l) { return Number(l.months_behind || 0) >= 3; }); %>
+          <% if (overdueList.length === 0) { %>
+            <div class="empty empty-sm">
+              <span class="empty-icon"><%- icon('check') %></span>
+              <h3 class="empty-title">No overdue tenants</h3>
+              <p class="empty-text">No tenant is more than two months behind on rent.</p>
+            </div>
+          <% } else { %>
+            <div class="dash-list">
+              <% overdueList.slice(0, 5).forEach(function (lease, i) { %>
+                <div class="dash-row<%= i >= 3 ? ' mobile-extra' : '' %>" data-lease-href="/tenants/<%= lease.tenant_id %>">
+                  <div class="dash-row-main">
+                    <% if (can('reports.view')) { %><a class="table-link dash-row-title" href="/tenants/<%= lease.tenant_id %>"><%= lease.tenant_name %></a><% } else { %><span class="cell-main dash-row-title"><%= lease.tenant_name %></span><% } %>
+                    <span class="dash-row-sub"><%= lease.property_name %> · <%= lease.unit_label %> · <%= lease.months_behind %> months behind</span>
+                  </div>
+                  <div class="dash-row-side">
+                    <strong class="kpi-dept"><%= money(lease.ledger_balance) %></strong>
+                    <% if (can('reports.view')) { %><a class="btn btn-secondary btn-sm" href="/ledger/leases/<%= lease.id %>/invoice">Invoice</a><% } %>
+                    <% if (can('billing.manage')) { %><a class="btn btn-primary btn-sm" href="/ledger/payments/new?lease_id=<%= lease.id %>">Pay</a><% } %>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+            <% if (overdueList.length > 3) { %>
+              <div class="card-foot"><% if (overdueList.length > 5) { %><span><%= overdueList.length - 5 %> more overdue tenant<%= overdueList.length - 5 === 1 ? '' : 's' %></span><% } %><a class="btn-link" href="/ledger?filter=behind">See all</a></div>
+            <% } %>
+          <% } %>
+        </div>
+      </div>
+    </section>
+  </div>
+
+
+<% } %>

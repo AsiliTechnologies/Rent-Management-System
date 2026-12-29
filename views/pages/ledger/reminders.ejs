@@ -1,0 +1,68 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Rent reminders</p>
+    <h1 class="page-title">Rent reminders and overdue notices</h1>
+    <p class="page-sub">Messages for rooms with unpaid rent. Send them yourself.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/ledger"><%- icon('wallet') %>Rent ledger</a>
+  </div>
+</div>
+
+<div class="mini-stats" style="margin-bottom: 20px;">
+  <div class="mini-stat"><span>Rooms to remind</span><strong data-count><%= reminders.length %></strong><small>Active rooms with unpaid rent</small></div>
+  <div class="mini-stat <%= totalDept > 0 ? 'owed-surface' : 'clear-gradient-soft' %>"><span>Total owed</span><strong data-count><%= money(totalDept) %></strong><small>Rent due to today minus payments received · this list only</small></div>
+</div>
+
+<% if (properties.length > 0) { %>
+  <form class="filter-bar" method="get" action="/ledger/reminders" style="margin-bottom: 16px;">
+    <div class="field">
+      <label for="property_id">Property</label>
+      <select id="property_id" name="property_id">
+        <option value="">All properties</option>
+        <% properties.forEach(function (property) { %>
+          <option value="<%= property.id %>" <%- String(filterProperty || '') === String(property.id) ? 'selected' : '' %>><%= property.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-secondary" type="submit">Filter</button>
+      <% if (filterProperty) { %><a class="btn btn-ghost" href="/ledger/reminders">Clear</a><% } %>
+    </div>
+  </form>
+<% } %>
+
+<% if (reminders.length === 0) { %>
+  <div class="card">
+    <div class="empty">
+      <span class="empty-icon"><%- icon('check') %></span>
+      <h2 class="empty-title">No rent reminders needed</h2>
+      <p class="empty-text">No active room has unpaid rent this month.</p>
+      <a class="btn btn-secondary" href="/ledger">Back to the rent ledger</a>
+    </div>
+  </div>
+<% } else { %>
+  <div class="stack">
+    <% reminders.forEach(function (item) { %>
+      <section class="card card-pad">
+        <div class="card-head" style="padding: 0 0 12px;">
+          <div>
+            <h2><%= item.tenant_name %></h2>
+            <p><%= item.property_name %> · Room <%= item.unit_label %> · Paid up to <%= item.paid_up_to ? monthLabel(item.paid_up_to) : 'not recorded' %></p>
+          </div>
+          <span class="badge badge-danger" title="Rent due to today minus payments received">Owed <%= money(item.ledger_balance) %></span>
+        </div>
+        <label class="sr-only" for="message_<%= item.id %>">Reminder message for <%= item.tenant_name %></label>
+        <textarea id="message_<%= item.id %>" rows="4" readonly><%= item.message %></textarea>
+        <div class="btn-group" style="margin-top: 12px;">
+          <% if (item.whatsapp) { %><a class="btn btn-primary btn-sm" href="<%= item.whatsapp %>" target="_blank" rel="noopener">Send on WhatsApp</a><% } %>
+          <% if (item.sms) { %><a class="btn btn-secondary btn-sm" href="<%= item.sms %>">Send SMS</a><% } %>
+          <% if (item.mailto) { %><a class="btn btn-secondary btn-sm" href="<%= item.mailto %>">Send email</a><% } %>
+          <% if (can('billing.manage')) { %><a class="btn btn-ghost btn-sm" href="/ledger/payments/new?lease_id=<%= item.id %>">Record payment</a><% } %>
+          <a class="btn btn-ghost btn-sm" href="/tenants/<%= item.tenant_id %>">Open tenant</a>
+        </div>
+        <% if (!item.tenant_phone) { %><p class="form-note">No phone number is recorded for this tenant. Add one on the tenant page to use WhatsApp or SMS.</p><% } %>
+      </section>
+    <% }); %>
+  </div>
+<% } %>

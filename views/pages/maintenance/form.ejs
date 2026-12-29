@@ -1,0 +1,127 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="/maintenance">Maintenance</a><span class="sep">/</span>
+  <% if (mode === 'edit') { %><a href="/maintenance/<%= recordId %>">Issue #<%= recordId %></a><span class="sep">/</span><span class="current">Update</span><% } else { %><span class="current">Log maintenance</span><% } %>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><%= mode === 'edit' ? 'Maintenance update' : 'New issue' %></p>
+    <h1 class="page-title"><%= mode === 'edit' ? 'Update maintenance' : 'Log a maintenance issue' %></h1>
+    <p class="page-sub">What is wrong, where, and the cost.</p>
+  </div>
+</div>
+
+<form id="maintenance-form" class="form-card glass-strong" method="post" action="<%= mode === 'edit' ? '/maintenance/' + recordId : '/maintenance' %>" data-submit-once>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>What and where</h2>
+      <p>Pick the property first.</p>
+    </div>
+    <%- include('../../partials/errors', { errors: errors }) %>
+    <div class="form-grid">
+      <div class="field">
+        <label for="property_id">Property <span class="req">*</span></label>
+        <select id="property_id" name="property_id" required aria-invalid="<%= fieldError(errors, 'property_id') ? 'true' : 'false' %>" aria-describedby="property_id-error">
+          <option value="">Choose a property</option>
+          <% properties.forEach(function (property) { %>
+            <option value="<%= property.id %>" <%- String(record.property_id) === String(property.id) ? 'selected' : '' %>><%= property.name %><%= property.city ? ' · ' + property.city : '' %></option>
+          <% }); %>
+        </select>
+        <%- include('../../partials/field-error', { errors: errors, field: 'property_id' }) %>
+      </div>
+      <div class="field">
+        <label for="unit_id">Unit <span class="opt">optional</span></label>
+        <select id="unit_id" name="unit_id" aria-invalid="<%= fieldError(errors, 'unit_id') ? 'true' : 'false' %>" aria-describedby="unit_id-error">
+          <option value="">Whole property / common area</option>
+          <% units.forEach(function (unit) { %>
+            <option value="<%= unit.id %>" data-property="<%= unit.property_id %>" <%- String(record.unit_id) === String(unit.id) ? 'selected' : '' %>><%= unit.label %></option>
+          <% }); %>
+        </select>
+        <%- include('../../partials/field-error', { errors: errors, field: 'unit_id' }) %>
+        <span class="field-hint">Leave empty if the issue is not inside one unit.</span>
+      </div>
+      <div class="field field-full">
+        <label for="title">Short title <span class="req">*</span></label>
+        <input id="title" name="title" type="text" value="<%= record.title %>" maxlength="160" required autofocus placeholder="e.g. Bathroom tap leaking in Flat 2B" aria-invalid="<%= fieldError(errors, 'title') ? 'true' : 'false' %>" aria-describedby="title-error">
+        <%- include('../../partials/field-error', { errors: errors, field: 'title' }) %>
+      </div>
+      <div class="field field-full">
+        <label for="description">Description <span class="opt">optional</span></label>
+        <textarea id="description" name="description" maxlength="3000" rows="4" placeholder="What happened, what has been tried, and any access notes."><%= record.description %></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Priority and progress</h2>
+      <p>Keep it open until the work is done.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="priority">Priority <span class="req">*</span></label>
+        <select id="priority" name="priority" required>
+          <% priorities.forEach(function (priority) { %>
+            <option value="<%= priority %>" <%- record.priority === priority ? 'selected' : '' %>><%= PRIORITY_LABELS[priority] %></option>
+          <% }); %>
+        </select>
+      </div>
+      <% if (mode === 'edit') { %>
+        <div class="field">
+          <label for="status">Status <span class="req">*</span></label>
+          <select id="status" name="status" required>
+            <% statuses.forEach(function (status) { %>
+              <option value="<%= status %>" <%- record.status === status ? 'selected' : '' %>><%= MAINTENANCE_STATUS[status] %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reported_on">Reported on <span class="req">*</span></label>
+          <input id="reported_on" name="reported_on" type="date" value="<%= record.reported_on %>" max="<%= today %>" required aria-invalid="<%= fieldError(errors, 'reported_on') ? 'true' : 'false' %>" aria-describedby="reported_on-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'reported_on' }) %>
+        </div>
+        <div class="field">
+          <label for="resolved_on">Resolved on <span class="opt">optional</span></label>
+          <input id="resolved_on" name="resolved_on" type="date" value="<%= record.resolved_on %>" max="<%= today %>" aria-invalid="<%= fieldError(errors, 'resolved_on') ? 'true' : 'false' %>" aria-describedby="resolved_on-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'resolved_on' }) %>
+          <span class="field-hint">Leave empty to use today.</span>
+        </div>
+      <% } else { %>
+        <div class="field">
+          <label for="reported_on">Reported on <span class="req">*</span></label>
+          <input id="reported_on" name="reported_on" type="date" value="<%= record.reported_on %>" max="<%= today %>" required aria-invalid="<%= fieldError(errors, 'reported_on') ? 'true' : 'false' %>" aria-describedby="reported_on-error">
+          <%- include('../../partials/field-error', { errors: errors, field: 'reported_on' }) %>
+          <span class="field-hint">You can change the status later.</span>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-head">
+      <h2>Vendor and cost</h2>
+      <p>Becomes an expense when Resolved with a cost.</p>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="vendor">Vendor or fundi <span class="opt">optional</span></label>
+        <input id="vendor" name="vendor" type="text" value="<%= record.vendor %>" maxlength="160" placeholder="e.g. Juma Plumbing">
+      </div>
+      <div class="field">
+        <label for="cost">Cost <span class="req">*</span></label>
+        <div class="input-suffix">
+          <input id="cost" name="cost" type="number" inputmode="decimal" min="0" step="0.01" value="<%= record.cost %>" required placeholder="0.00" aria-invalid="<%= fieldError(errors, 'cost') ? 'true' : 'false' %>" aria-describedby="cost-error">
+          <span class="suffix"><%= settings.currency %></span>
+        </div>
+        <%- include('../../partials/field-error', { errors: errors, field: 'cost' }) %>
+        <span class="field-hint">Use 0 if there is no cost or it is not known yet.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a class="btn btn-ghost" href="<%= mode === 'edit' ? '/maintenance/' + recordId : '/maintenance' %>">Cancel</a>
+    <button class="btn btn-primary" type="submit"><%= mode === 'edit' ? 'Save maintenance' : 'Log issue' %> <%- icon('arrow-right') %></button>
+  </div>
+</form>

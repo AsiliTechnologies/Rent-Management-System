@@ -1,0 +1,207 @@
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Portfolio</p>
+    <h1 class="page-title">Tenants</h1>
+    <p class="page-sub">Who paid, who is behind, and what each room brings in.</p>
+  </div>
+  <% if (can('tenants.manage')) { %>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/tenants/new"><%- icon('plus') %>Add tenant</a>
+  </div>
+  <% } %>
+</div>
+
+<div class="kpi-grid">
+  <a class="kpi kpi-link<%= filterStatus === 'active' ? ' current' : '' %>" href="<%= urlWith({ status: 'active', filter: undefined, page: undefined }) %>">
+    <div class="kpi-top">
+      <span class="kpi-label">Active</span>
+      <span class="kpi-icon clear"><%- icon('door') %></span>
+    </div>
+    <div class="kpi-value"><%= counts.active %></div>
+    <div class="kpi-meta"><span>In rooms now</span></div>
+  </a>
+  <a class="kpi kpi-link" href="/ledger/payments">
+    <div class="kpi-top">
+      <span class="kpi-label">Collected</span>
+      <span class="kpi-icon"><%- icon('wallet') %></span>
+    </div>
+    <div class="kpi-value kpi-clear kpi-money"><%= money(counts.activeCollected) %></div>
+    <div class="kpi-meta"><span>All payments from them</span></div>
+  </a>
+  <a class="kpi kpi-link" href="<%= urlWith({ filter: 'behind', status: undefined, page: undefined }) %>">
+    <div class="kpi-top">
+      <span class="kpi-label">Behind</span>
+      <span class="kpi-icon danger"><%- icon('alert') %></span>
+    </div>
+    <div class="kpi-value kpi-dept"><%= counts.behindTenants %></div>
+    <div class="kpi-meta">
+      <% if (counts.behindByProperty.length === 0) { %><span>None behind</span><% } %>
+      <% counts.behindByProperty.forEach(function (place) { %><span><%= place.name %>: <%= place.count %></span><% }); %>
+    </div>
+  </a>
+  <a class="kpi kpi-link kpi-owed" href="<%= urlWith({ filter: 'behind', status: undefined, page: undefined }) %>">
+    <div class="kpi-top">
+      <span class="kpi-label">To collect</span>
+      <span class="kpi-icon danger"><%- icon('wallet') %></span>
+    </div>
+    <div class="kpi-value kpi-money"><%= money(counts.behindAmount) %></div>
+    <div class="kpi-meta"><span>Unpaid today · <%= counts.behindTenants %> behind</span></div>
+  </a>
+</div>
+
+<form class="filter-bar" method="get" action="/tenants" role="search">
+  <% if (filterStatus) { %><input type="hidden" name="status" value="<%= filterStatus %>"><% } %>
+  <% if (filter) { %><input type="hidden" name="filter" value="<%= filter %>"><% } %>
+  <div class="filter-field wide">
+    <label for="q">Search tenants</label>
+    <div class="search-wrap">
+      <%- icon('search') %>
+      <input id="q" name="q" type="search" value="<%= q %>" placeholder="Name, phone, email or ID number">
+    </div>
+  </div>
+  <div class="filter-field narrow">
+    <label for="property_id">Property</label>
+    <select id="property_id" name="property_id">
+      <option value="">All properties</option>
+      <% properties.forEach(function (property) { %>
+        <option value="<%= property.id %>" <%- Number(filterProperty) === Number(property.id) ? 'selected' : '' %>><%= property.name %></option>
+      <% }); %>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit"><%- icon('filter') %>Filter</button>
+    <% if (q || filterStatus || filterProperty || filter) { %><a class="btn btn-ghost" href="/tenants">Clear</a><% } %>
+  </div>
+</form>
+
+<% if (filter === 'behind' || filter === 'ahead') { %>
+  <p class="dash-note" style="margin: 0 0 14px;">
+    Showing: <strong><%= filter === 'behind' ? 'Tenants behind on rent' : 'Rooms paid ahead' %></strong>
+    · <a class="btn-link" href="/tenants<%= filterProperty ? '?property_id=' + filterProperty : '' %>">Show all rooms</a>
+  </p>
+<% } %>
+
+<% if (groups.length === 0 && noLeaseTenants.length === 0) { %>
+  <div class="card">
+    <div class="empty">
+      <span class="empty-icon"><%- icon('users') %></span>
+      <% if (q || filterStatus || filterProperty || filter) { %>
+        <h2 class="empty-title"><%= filter === 'behind' ? 'No room is behind on rent' : (filter === 'ahead' ? 'No room is paid ahead' : 'No tenant matches these filters') %></h2>
+        <p class="empty-text">Try another search or clear the filters to see everyone.</p>
+        <a class="btn btn-secondary" href="/tenants">Clear filters</a>
+      <% } else { %>
+        <h2 class="empty-title">No tenants yet</h2>
+        <p class="empty-text">Add each person who rents from you. You can then start a lease to place them in a unit and begin billing rent.</p>
+        <% if (can('tenants.manage')) { %><a class="btn btn-primary" href="/tenants/new"><%- icon('plus') %>Add your first tenant</a><% } %>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+
+<% groups.forEach(function (group, groupIndex) { %>
+  <section class="card lift ledger-property" style="margin-bottom: 20px;" <%- groupIndex === 0 ? 'data-tour="ledger-list"' : '' %>>
+    <div class="card-head">
+      <div>
+        <h2><%= group.name %></h2>
+        <p><%= group.leases.length %> active room<%= group.leases.length === 1 ? '' : 's' %> · <%= money(group.total_rent) %> a month · Owed <%= money(Math.max(0, group.total_balance)) %></p>
+      </div>
+      <span class="badge badge-<%= group.behind.length > 0 ? 'danger' : 'success' %>"><%= group.behind.length > 0 ? group.behind.length + ' behind' : 'All paid up' %></span>
+    </div>
+
+    <ul class="tenant-quick-list" aria-label="Tenants in <%= group.name %>">
+      <% group.behind.concat(group.cleared)
+           .sort(function (a, b) { return String(a.tenant_name).localeCompare(String(b.tenant_name)); })
+           .forEach(function (lease) { %>
+        <li>
+          <a class="tenant-quick-row" href="/tenants/<%= lease.tenant_id %>" aria-label="View <%= lease.tenant_name %>">
+            <span class="tenant-quick-dot <%= lease.ledger_balance > 0 ? 'behind' : 'cleared' %>" aria-hidden="true"></span>
+            <span class="tenant-quick-main">
+              <span class="tenant-quick-name"><%= lease.tenant_name %></span>
+              <span class="tenant-quick-sub">Room <%= lease.unit_label %> · <%= lease.ledger_balance > 0 ? money(lease.ledger_balance) + ' owed' : 'Paid up' %></span>
+            </span>
+            <span class="tenant-quick-eye" aria-hidden="true"><%- icon('eye') %></span>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+
+    <div class="ledger-split">
+      <div class="split-top">
+        <span class="split-key"><span class="bucket-dot cleared"></span>Paid up <strong><%= group.cleared.length %></strong></span>
+        <span class="split-key"><span class="bucket-dot behind"></span>Behind <strong><%= group.behind.length %></strong></span>
+      </div>
+      <div class="split-bar" role="img" aria-label="<%= group.cleared.length %> of <%= group.leases.length %> rooms paid up">
+        <% if (group.cleared.length > 0) { %><span class="split-seg cleared" style="width: <%= 100 - group.behind_pct %>%"></span><% } %>
+        <% if (group.behind.length > 0) { %><span class="split-seg behind" style="width: <%= group.behind_pct %>%"></span><% } %>
+      </div>
+    </div>
+
+    <% [
+      { key: 'behind', title: 'Behind on rent', note: group.behind.length ? 'Owed ' + money(group.behind_total) : '', rows: group.behind },
+      { key: 'cleared', title: filter === 'ahead' ? 'Paid ahead' : 'Paid up', note: '', rows: group.cleared }
+    ].filter(function (bucket) { return !(filter === 'behind' && bucket.key === 'cleared') && !(filter === 'ahead' && bucket.key === 'behind'); }).forEach(function (bucket) { %>
+      <div class="ledger-bucket">
+        <div class="bucket-head">
+          <span class="bucket-title"><span class="bucket-dot <%= bucket.key %>"></span><%= bucket.title %><span class="tab-count"><%= bucket.rows.length %></span></span>
+          <% if (bucket.note) { %><span class="bucket-note"><%= bucket.note %></span><% } %>
+        </div>
+        <% if (bucket.rows.length === 0) { %>
+          <p class="bucket-empty"><%= bucket.key === 'behind' ? 'Everyone in this property is paid up.' : 'No room is paid up yet.' %></p>
+        <% } else { %>
+          <%- include('./_rent-table', { rows: bucket.rows }) %>
+        <% } %>
+      </div>
+    <% }); %>
+  </section>
+<% }); %>
+
+<% if (noLeaseTenants.length > 0) { %>
+  <section class="card lift" style="margin-bottom: 20px;">
+    <div class="card-head">
+      <div>
+        <h2>No lease yet</h2>
+        <p>People with no room or lease yet.</p>
+      </div>
+      <span class="badge badge-info"><%= noLeaseTenants.length %> tenant<%= noLeaseTenants.length === 1 ? '' : 's' %></span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Tenant</th>
+            <th scope="col">Room</th>
+            <th scope="col" class="actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% noLeaseTenants.forEach(function (tenant) { %>
+            <tr>
+              <td data-label="Tenant">
+                <div class="tenant-cell">
+                  <span class="tenant-avatar" aria-hidden="true"><%= initials(tenant.full_name) %></span>
+                  <div>
+                    <a class="table-link cell-main" href="/tenants/<%= tenant.id %>"><%= tenant.full_name %></a>
+                    <span class="cell-sub"><%= tenant.phone || tenant.email || 'No contact details yet' %></span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Room"><span class="text-muted">No unit yet</span></td>
+              <td data-label="" class="actions">
+                <div class="row-actions">
+                  <a class="btn btn-secondary btn-sm" href="/tenants/<%= tenant.id %>">View</a>
+                  <% if (can('tenants.manage')) { %><a class="btn btn-ghost btn-icon btn-sm" href="/tenants/<%= tenant.id %>/edit" aria-label="Edit <%= tenant.full_name %>" title="Edit tenant"><%- icon('edit') %></a><% } %>
+                  <% if (can('records.delete')) { %>
+                    <form method="post" action="/tenants/<%= tenant.id %>/delete" data-confirm="Delete <%= tenant.full_name %>? This cannot be undone." data-submit-once>
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn btn-ghost btn-icon btn-sm row-delete" type="submit" aria-label="Delete <%= tenant.full_name %>" title="Delete tenant"><%- icon('trash') %></button>
+                    </form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
