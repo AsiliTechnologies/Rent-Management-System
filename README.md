@@ -151,8 +151,9 @@ Option A: File Manager
 
 Option B: Git
 
-1. Push the project to a private GitHub repository (do not commit `.env`).
-2. In hPanel, connect the repository under the Node.js application's Git/deployment settings, or pull it over SSH.
+1. The project is on GitHub as a **public** repository: <https://github.com/AsiliTechnologies/Rent-Management-System>.
+2. `.env` and the real rent records in `scripts/data/` stay out of Git. They are listed in `.gitignore`. Never force-add them.
+3. In hPanel, connect the repository under the Node.js application's Git/deployment settings, or pull it over SSH.
 
 ### 5. Add environment variables
 
